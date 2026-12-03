@@ -14,8 +14,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install deps
-        run: pip install requests beautifulsoup4
-      - name: Dump sources
-        run: python scripts_diag/diag_argentina.py
-      - name: Dump sources 2
-        run: python scripts_diag/diag_argentina2.py
+        run: pip install requests beautifulsoup4 pdfplumber
+      - name: Dump sources 3 (BCR GEA PDF)
+        run: python scripts_diag/diag_argentina3.py
