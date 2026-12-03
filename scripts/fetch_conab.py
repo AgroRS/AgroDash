@@ -278,13 +278,30 @@ def build_updates(blocks, bra_national: dict):
         labels = bra_national[key]["labels"]
         week = week_label(block["ref_date"])
         if week not in labels:
-            warnings.append(
-                f"{key}: semana {week!r} (ref {block['ref_date'].date()}) não "
-                f"está em labels — fora da janela esperada, ignorado (não "
-                f"inventa posição nova; se for legítimo, estender `labels` "
-                f"é decisão manual)"
-            )
-            continue
+            # a data de referência pode cair 1 dia antes/depois do rótulo
+            # existente (ex.: Colheita de Algodão/Milho 2ª safra relatada
+            # numa sexta, enquanto a grade de `labels` foi montada com
+            # quinta) — tolera ±1 dia, mas só se achar exatamente UM
+            # candidato em `labels`, pra nunca escolher posição ambígua
+            # nem inventar uma nova.
+            day_before = week_label(block["ref_date"] - datetime.timedelta(days=1))
+            day_after = week_label(block["ref_date"] + datetime.timedelta(days=1))
+            candidates = [d for d in (day_before, day_after) if d in labels]
+            if len(candidates) == 1:
+                warnings.append(
+                    f"{key}: semana {week!r} (ref {block['ref_date'].date()}) "
+                    f"não bate exato com labels — usando {candidates[0]!r} "
+                    f"(±1 dia, único candidato sem ambiguidade)"
+                )
+                week = candidates[0]
+            else:
+                warnings.append(
+                    f"{key}: semana {week!r} (ref {block['ref_date'].date()}) não "
+                    f"está em labels — fora da janela esperada, ignorado (não "
+                    f"inventa posição nova; se for legítimo, estender `labels` "
+                    f"é decisão manual)"
+                )
+                continue
 
         use_full_name = key in CROP_STAGES_USING_FULL_STATE_NAME
         states = {}
