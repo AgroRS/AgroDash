@@ -284,6 +284,45 @@ def apply_updates(html_path: str, updates: list, dry_run: bool) -> tuple:
     return applied, bra_national, bra_state
 
 
+def update_html(html_path: str) -> str:
+    """Busca o Excel mais recente da Conab e devolve o HTML já atualizado,
+    SEM GRAVAR — mesmo padrão dos outros fetchers (fetch_clima.update_html
+    etc.), pra plugar direto no main.py via
+    `fetch_conab.save_html(p, fetch_conab.update_html(p))`.
+
+    Levanta RuntimeError se nenhum bloco do Excel bater com uma chave/
+    semana conhecida — main.py trata isso como falha desse step (não
+    como "nada mudou, tudo bem"), porque normalmente tem pelo meno uma
+    semana nova pra aplicar; se não tiver, é melhor investigar o aviso
+    do que assumir silenciosamente que está tudo certo.
+    """
+    xlsx_url = find_latest_xlsx_url()
+    print(f"[conab] arquivo mais recente: {xlsx_url}")
+    wb = download_workbook(xlsx_url)
+    ws = wb[wb.sheetnames[0]]
+    blocks = parse_progress_sheet(ws)
+    print(f"[conab] {len(blocks)} blocos de cultura/atividade encontrados")
+
+    html = load_html(html_path)
+    bra_national = extract_const(html, "BRA_NATIONAL")
+    updates, warnings = build_updates(blocks, bra_national)
+    for w in warnings:
+        print(f"[conab] aviso: {w}")
+    if not updates:
+        raise RuntimeError(
+            "Nenhuma atualização aplicável encontrada no Excel mais recente "
+            "(ver avisos acima) — nada gravado."
+        )
+
+    applied, bra_national, bra_state = apply_updates(html_path, updates, dry_run=True)
+    for key, season, week, before, after in applied:
+        print(f"[conab] {key} | {season} | {week}: {before} -> {after}")
+
+    html = replace_const(html, "BRA_NATIONAL", bra_national)
+    html = replace_const(html, "BRA_STATE_SNAPSHOT", bra_state)
+    return html
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("html_path", nargs="?", default="../members/mig7lpqvfqpa36k5v3u8rc98/index.html")
