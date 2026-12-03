@@ -43,11 +43,28 @@ jobs:
               print("\nstatus da subpágina:", sub_resp.status_code, " tamanho:", len(sub_resp.text))
               sub_soup = BeautifulSoup(sub_resp.text, "html.parser")
               sub_links = [(a.get_text(strip=True), a["href"]) for a in sub_soup.find_all("a", href=True)]
-              print(f"\n{len(sub_links)} links na subpágina:")
+
+              xlsx_url = None
               for text, href in sub_links:
-                  if any(k in (text + href).lower() for k in ("xlsx", "xls", "download", "excel", "planilha")):
-                      print(f"  CANDIDATO: {text!r} -> {href}")
-              print("\n--- TODOS os links da subpágina (pra conferência) ---")
-              for text, href in sub_links:
-                  print(f"  {text!r:60} -> {href}")
+                  if href.lower().endswith(".xlsx") and "plantio-e-colheita" in href.lower():
+                      xlsx_url = href
+                      break
+              print("\nXLSX escolhido:", xlsx_url)
+
+              if xlsx_url:
+                  file_resp = requests.get(xlsx_url, headers=HEADERS, timeout=60)
+                  print("status do download:", file_resp.status_code, " bytes:", len(file_resp.content))
+                  with open("/tmp/plantio_colheita.xlsx", "wb") as f:
+                      f.write(file_resp.content)
+
+                  import openpyxl
+                  wb = openpyxl.load_workbook("/tmp/plantio_colheita.xlsx", data_only=True)
+                  print("\nabas da planilha:", wb.sheetnames)
+                  ws = wb[wb.sheetnames[0]]
+                  print(f"dimensões da 1ª aba: {ws.dimensions} (max_row={ws.max_row}, max_col={ws.max_column})")
+                  print("\n--- primeiras 150 linhas (colunas A-M) ---")
+                  for r in range(1, min(151, ws.max_row + 1)):
+                      row_vals = [ws.cell(row=r, column=c).value for c in range(1, 14)]
+                      if any(v is not None for v in row_vals):
+                          print(f"  L{r:4}: {row_vals}")
           PYEOF
