@@ -29,6 +29,25 @@ jobs:
           soup = BeautifulSoup(resp.text, "html.parser")
           all_links = [(a.get_text(strip=True), a["href"]) for a in soup.find_all("a", href=True)]
           print(f"\nTOTAL de <a href> na página: {len(all_links)}")
+
+          latest = None
           for text, href in all_links:
-              print(f"  {text!r:60} -> {href}")
+              if text.startswith("Acompanhamento das Lavouras"):
+                  latest = (text, href)
+                  break
+          print("\nMAIS RECENTE encontrado:", latest)
+
+          if latest:
+              sub_url = latest[1]
+              sub_resp = requests.get(sub_url, headers=HEADERS, timeout=60)
+              print("\nstatus da subpágina:", sub_resp.status_code, " tamanho:", len(sub_resp.text))
+              sub_soup = BeautifulSoup(sub_resp.text, "html.parser")
+              sub_links = [(a.get_text(strip=True), a["href"]) for a in sub_soup.find_all("a", href=True)]
+              print(f"\n{len(sub_links)} links na subpágina:")
+              for text, href in sub_links:
+                  if any(k in (text + href).lower() for k in ("xlsx", "xls", "download", "excel", "planilha")):
+                      print(f"  CANDIDATO: {text!r} -> {href}")
+              print("\n--- TODOS os links da subpágina (pra conferência) ---")
+              for text, href in sub_links:
+                  print(f"  {text!r:60} -> {href}")
           PYEOF
