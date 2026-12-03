@@ -17,3 +17,5 @@ jobs:
         run: pip install requests beautifulsoup4
       - name: Dump sources
         run: python scripts_diag/diag_argentina.py
+      - name: Dump sources 2
+        run: python scripts_diag/diag_argentina2.py
