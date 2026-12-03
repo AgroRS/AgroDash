@@ -106,36 +106,54 @@ def _get(url: str, tries: int = 4, timeout: int = 60) -> requests.Response:
     raise last_err
 
 
+def list_recent_entries(max_entries: int = 20) -> list:
+    """Lista as subpáginas 'Acompanhamento das Lavouras - ...' mais
+    recentes primeiro, paginando a listagem (?b_start:int=N, 20 por
+    página — validado via diag_conab_listing.yml, removido depois).
+    Retorna [(titulo, url_subpagina), ...]."""
+    entries = []
+    b_start = 0
+    while len(entries) < max_entries:
+        url = LISTING_URL if b_start == 0 else f"{LISTING_URL}?b_start:int={b_start}"
+        resp = _get(url)
+        soup = BeautifulSoup(resp.text, "html.parser")
+        page_entries = [
+            (a.get_text(strip=True), a["href"])
+            for a in soup.find_all("a", href=True)
+            if a.get_text(strip=True).startswith("Acompanhamento das Lavouras")
+        ]
+        if not page_entries:
+            break
+        entries.extend(page_entries)
+        b_start += 20
+    return entries[:max_entries]
+
+
+def find_xlsx_in_subpage(subpage_url: str) -> str:
+    """Acha o link do Excel 'Plantio e Colheita' dentro de uma subpágina
+    'Acompanhamento das Lavouras - ...'."""
+    sub_resp = _get(subpage_url)
+    sub_soup = BeautifulSoup(sub_resp.text, "html.parser")
+    for a in sub_soup.find_all("a", href=True):
+        href = a["href"]
+        if href.lower().endswith(".xlsx") and "plantio-e-colheita" in href.lower():
+            return href
+    raise RuntimeError(
+        f"Não encontrei o arquivo 'Plantio e Colheita' na subpágina "
+        f"{subpage_url!r} — o site pode ter mudado o nome do arquivo."
+    )
+
+
 def find_latest_xlsx_url() -> str:
     """Acha a URL do Excel 'Plantio e Colheita' da semana mais recente."""
-    resp = _get(LISTING_URL)
-    soup = BeautifulSoup(resp.text, "html.parser")
-
-    latest_page = None
-    for a in soup.find_all("a", href=True):
-        if a.get_text(strip=True).startswith("Acompanhamento das Lavouras"):
-            latest_page = a["href"]
-            break
-    if not latest_page:
+    entries = list_recent_entries(1)
+    if not entries:
         raise RuntimeError(
             "Não encontrei nenhum link 'Acompanhamento das Lavouras' na "
             f"página de listagem ({LISTING_URL}) — o site pode ter mudado."
         )
-
-    sub_resp = _get(latest_page)
-    sub_soup = BeautifulSoup(sub_resp.text, "html.parser")
-    xlsx_url = None
-    for a in sub_soup.find_all("a", href=True):
-        href = a["href"]
-        if href.lower().endswith(".xlsx") and "plantio-e-colheita" in href.lower():
-            xlsx_url = href
-            break
-    if not xlsx_url:
-        raise RuntimeError(
-            f"Não encontrei o arquivo 'Plantio e Colheita' na subpágina "
-            f"{latest_page!r} — o site pode ter mudado o nome do arquivo."
-        )
-    return xlsx_url
+    _, latest_page = entries[0]
+    return find_xlsx_in_subpage(latest_page)
 
 
 def download_workbook(xlsx_url: str):
@@ -353,12 +371,52 @@ def update_html(html_path: str) -> str:
     return html
 
 
+def backfill(html_path: str, weeks: int, dry_run: bool) -> list:
+    """Varre as `weeks` semanas mais recentes da listagem da Conab (cada
+    arquivo semanal cobre TODAS as culturas de uma vez) e aplica todas as
+    atualizações que baterem com semanas já existentes em `labels` — usado
+    pra preencher buracos no meio/início de uma série (ex.: safra nova com
+    só a semana mais recente, ou colheita que parou no meio), sem inventar
+    posição nova. Mesma regra de segurança do update_html de sempre."""
+    entries = list_recent_entries(weeks)
+    print(f"[conab] {len(entries)} semanas encontradas na listagem")
+
+    all_blocks = []
+    for title, subpage_url in reversed(entries):  # mais antiga primeiro, só pra log ficar em ordem
+        try:
+            xlsx_url = find_xlsx_in_subpage(subpage_url)
+            wb = download_workbook(xlsx_url)
+            ws = wb[wb.sheetnames[0]]
+            blocks = parse_progress_sheet(ws)
+            print(f"[conab] {title}: {len(blocks)} blocos ({xlsx_url})")
+            all_blocks.extend(blocks)
+        except Exception as e:
+            print(f"[conab] aviso: falhou em {title!r} ({subpage_url}): {e}")
+
+    html = load_html(html_path)
+    bra_national = extract_const(html, "BRA_NATIONAL")
+    updates, warnings = build_updates(all_blocks, bra_national)
+    for w in warnings:
+        print(f"[conab] aviso: {w}")
+
+    applied, _, _ = apply_updates(html_path, updates, dry_run=dry_run)
+    print(f"\n[conab] {'(dry-run, nada gravado)' if dry_run else 'GRAVADO'} — {len(applied)} pontos:")
+    for key, season, week, before, after in applied:
+        print(f"  {key} | {season} | {week}: {before} -> {after}")
+    return applied
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("html_path", nargs="?", default="../members/mig7lpqvfqpa36k5v3u8rc98/index.html")
     parser.add_argument("--dry-run", action="store_true", help="não grava nada, só mostra o que faria")
     parser.add_argument("--xlsx", help="usar um arquivo .xlsx local em vez de baixar o mais recente (pra teste)")
+    parser.add_argument("--backfill", type=int, metavar="N", help="varre as N semanas mais recentes da listagem (todas as culturas) pra preencher buracos, em vez de só a última")
     args = parser.parse_args()
+
+    if args.backfill:
+        backfill(args.html_path, args.backfill, args.dry_run)
+        return
 
     if args.xlsx:
         wb = openpyxl.load_workbook(args.xlsx, data_only=True)

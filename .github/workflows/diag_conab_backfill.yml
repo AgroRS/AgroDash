@@ -1,4 +1,4 @@
-name: DIAG conab listing (temporário)
+name: DIAG conab backfill dry-run (temporário)
 
 on:
   workflow_dispatch: {}
@@ -14,6 +14,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install deps
-        run: pip install requests beautifulsoup4
-      - name: Dump listing
-        run: python scripts_diag/diag_listing.py
+        run: pip install -r requirements.txt
+      - name: Backfill dry-run
+        working-directory: scripts
+        run: python fetch_conab.py ../members/mig7lpqvfqpa36k5v3u8rc98/index.html --backfill 20 --dry-run
