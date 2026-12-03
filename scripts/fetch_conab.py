@@ -131,12 +131,18 @@ def list_recent_entries(max_entries: int = 20) -> list:
 
 def find_xlsx_in_subpage(subpage_url: str) -> str:
     """Acha o link do Excel 'Plantio e Colheita' dentro de uma subpágina
-    'Acompanhamento das Lavouras - ...'."""
+    'Acompanhamento das Lavouras - ...'. Nem toda semana expõe a URL
+    terminando em '.xlsx' (semanas mais antigas servem o binário direto
+    pela URL "canônica", sem extensão) — por isso casa pelo texto do
+    link OU por 'plantio-e-colheita' estar no href, não pela extensão."""
     sub_resp = _get(subpage_url)
     sub_soup = BeautifulSoup(sub_resp.text, "html.parser")
     for a in sub_soup.find_all("a", href=True):
         href = a["href"]
-        if href.lower().endswith(".xlsx") and "plantio-e-colheita" in href.lower():
+        text = a.get_text(strip=True).lower()
+        if "fenologia" in href.lower() or "fenologia" in text:
+            continue
+        if "plantio-e-colheita" in href.lower() or text.startswith("plantio e colheita"):
             return href
     raise RuntimeError(
         f"Não encontrei o arquivo 'Plantio e Colheita' na subpágina "
