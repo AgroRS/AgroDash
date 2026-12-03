@@ -51,10 +51,15 @@ COMMODITY_CODES = {
 }
 
 ATTR_NAMES = {
-    "beg": "Beginning Stocks",
-    "prod": "Production",
-    "cons": "Domestic Consumption",
-    "end": "Ending Stocks",
+    "beg": ["Beginning Stocks"],
+    "prod": ["Production"],
+    # o algodão não publica "Domestic Consumption" — o mesmo conceito vem
+    # como "Domestic Use" (confirmado listando todos os atributos reais que
+    # a API devolve pra commodity 2631000; soja/milho usam "Domestic
+    # Consumption" normalmente). Por isso cada chave aceita uma lista de
+    # nomes alternativos, e usa o primeiro que a commodity realmente tiver.
+    "cons": ["Domestic Consumption", "Domestic Use"],
+    "end": ["Ending Stocks"],
 }
 
 # a API do USDA/PSD reporta essas quantidades em milhares de unidade (1000 MT
@@ -98,6 +103,9 @@ def fetch_commodity_year(commodity_code: str, market_year: int):
     return resp.json()
 
 
+ALL_ATTR_NAMES = {name for names in ATTR_NAMES.values() for name in names}
+
+
 def build_crop_update(commodity_code: str, years: list, attr_map: dict):
     world = {}
     for year in years:
@@ -105,12 +113,15 @@ def build_crop_update(commodity_code: str, years: list, attr_map: dict):
         attrs = {}
         for row in rows:
             name = attr_map.get(row["attributeId"])
-            if name in ATTR_NAMES.values():
+            if name in ALL_ATTR_NAMES:
                 attrs[name] = row["value"]
-        world[year] = {
-            key: (round(attrs[name] / UNIT_DIVISOR, 3) if attrs.get(name) is not None else None)
-            for key, name in ATTR_NAMES.items()
-        }
+        def resolve(names):
+            for name in names:
+                if attrs.get(name) is not None:
+                    return round(attrs[name] / UNIT_DIVISOR, 3)
+            return None
+
+        world[year] = {key: resolve(names) for key, names in ATTR_NAMES.items()}
     return world
 
 
