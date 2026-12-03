@@ -67,6 +67,25 @@ ACTIVITY_MAP = {
     "Colheita": "Colheita",  # o "*" é removido antes de comparar
 }
 
+# A planilha da Conab usa nome do estado por extenso. O BRA_STATE_SNAPSHOT
+# já existente usa DUAS convenções diferentes dependendo da cultura (ver
+# renderStateBars/milho2Siglas no index.html): Soja e Algodão usam sigla de
+# 2 letras como chave; Milho 2ª safra usa nome por extenso. Não mudamos a
+# convenção existente (isso mexeria no JS de renderização) — só respeitamos
+# cada uma na hora de gravar.
+STATE_NAME_TO_UF = {
+    "Rondônia": "RO", "Acre": "AC", "Amazonas": "AM", "Roraima": "RR",
+    "Pará": "PA", "Amapá": "AP", "Tocantins": "TO", "Maranhão": "MA",
+    "Piauí": "PI", "Ceará": "CE", "Rio Grande do Norte": "RN",
+    "Paraíba": "PB", "Pernambuco": "PE", "Alagoas": "AL", "Sergipe": "SE",
+    "Bahia": "BA", "Minas Gerais": "MG", "Espírito Santo": "ES",
+    "Rio de Janeiro": "RJ", "São Paulo": "SP", "Paraná": "PR",
+    "Santa Catarina": "SC", "Rio Grande do Sul": "RS",
+    "Mato Grosso do Sul": "MS", "Mato Grosso": "MT", "Goiás": "GO",
+    "Distrito Federal": "DF",
+}
+CROP_STAGES_USING_FULL_STATE_NAME = {"Milho 2ª safra|Plantio", "Milho 2ª safra|Colheita"}
+
 CROP_HEADER_RE = re.compile(r"^(?P<crop>.+?)\s*-\s*Safra\s*(?P<season>\d{4}(?:/\d{2})?)\s*$")
 NATIONAL_ROW_RE = re.compile(r"^\d+\s+estados?$", re.IGNORECASE)
 
@@ -243,12 +262,20 @@ def build_updates(blocks, bra_national: dict):
             )
             continue
 
+        use_full_name = key in CROP_STAGES_USING_FULL_STATE_NAME
+        states = {}
+        for state_name, v in block["states"].items():
+            if v is None:
+                continue
+            state_key = state_name if use_full_name else STATE_NAME_TO_UF.get(state_name, state_name)
+            states[state_key] = round(v * 100, 2)
+
         updates.append({
             "crop_stage": key,
             "season": block["season"],
             "week": week,
             "national_pct": round(block["national_pct"] * 100, 2) if block["national_pct"] is not None else None,
-            "states": {k: round(v * 100, 2) for k, v in block["states"].items() if v is not None},
+            "states": states,
         })
     return updates, warnings
 
@@ -272,9 +299,12 @@ def apply_updates(html_path: str, updates: list, dry_run: bool) -> tuple:
         applied.append((key, season, week, before, u["national_pct"]))
 
         if u["states"]:
-            snap = bra_state.setdefault(key, {"year": f"{season} ({week})", "values": {}})
-            snap["year"] = f"{season} ({week})"
-            snap["values"].update(u["states"])
+            # substitui o dict inteiro (não faz merge) — a planilha da
+            # Conab sempre traz todos os estados daquela cultura/atividade
+            # a cada semana, então não tem "estado faltando" que precise
+            # preservar do snapshot anterior; merge só deixaria chaves
+            # órfãs de semanas antigas se os estados cobertos mudarem.
+            bra_state[key] = {"year": f"{season} ({week})", "values": dict(u["states"])}
 
     if not dry_run:
         html = replace_const(html, "BRA_NATIONAL", bra_national)
