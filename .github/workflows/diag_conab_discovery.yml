@@ -1,0 +1,46 @@
+name: "[Diagnóstico temporário] Conab Progresso de Safra — descoberta"
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests beautifulsoup4 openpyxl
+      - name: Lista arquivos na página de Progresso de Safra e inspeciona o mais recente
+        run: |
+          python3 <<'PYEOF'
+          import re
+          import requests
+          from bs4 import BeautifulSoup
+
+          HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; dashagro-bot/0.1)"}
+          LISTING_URL = "https://www.gov.br/conab/pt-br/atuacao/informacoes-agropecuarias/safras/progresso-de-safra"
+
+          resp = requests.get(LISTING_URL, headers=HEADERS, timeout=60)
+          print("status da listagem:", resp.status_code)
+          print("tamanho do html:", len(resp.text))
+
+          soup = BeautifulSoup(resp.text, "html.parser")
+          links = []
+          for a in soup.find_all("a", href=True):
+              href = a["href"]
+              text = a.get_text(strip=True)
+              if any(ext in href.lower() for ext in (".xlsx", ".xls", "download", "@@download")):
+                  links.append((text, href))
+
+          print(f"\n{len(links)} links candidatos encontrados:")
+          for text, href in links[:40]:
+              print(f"  {text!r} -> {href}")
+
+          # tenta achar links de arquivo que mencionem datas (DD-MM ou similar)
+          dated = [l for l in links if re.search(r"\d{2}[-._]\d{2}", l[1] + l[0])]
+          print(f"\n{len(dated)} links com padrão de data no nome/URL:")
+          for text, href in dated[:40]:
+              print(f"  {text!r} -> {href}")
+          PYEOF
