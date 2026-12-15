@@ -19,6 +19,7 @@ import fetch_oferta_demanda
 import fetch_prices
 import fetch_eua_condicoes
 import fetch_conab
+import generate_resumo
 
 
 def run_step(name, fn, path):
@@ -65,6 +66,12 @@ def main():
     results["conab"] = run_step(
         "conab (Progresso de Safra · Brasil)",
         lambda p: fetch_conab.save_html(p, fetch_conab.update_html(p)),
+        path,
+    )
+    # roda por último: depende dos dados que os fetchers acima acabaram de gravar
+    results["resumo"] = run_step(
+        "resumo (Leitura da semana)",
+        lambda p: generate_resumo.save_html(p, generate_resumo.update_html(p)),
         path,
     )
 
