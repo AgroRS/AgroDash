@@ -1201,12 +1201,15 @@
     </div>
 
     <div class="panel">
-      <div class="cap">Trajetória recente do RONI</div>
-      <div class="mini-stat-row" style="margin-top:14px;">
-        <div class="mini-stat"><span class="lbl">MJJ 2026</span><span class="val warm">+0,97 (El Niño)</span></div>
-        <div class="mini-stat"><span class="lbl">JJA 2026</span><span class="val warm">+1,36 (El Niño)</span></div>
-        <div class="mini-stat"><span class="lbl">JAS 2026</span><span class="val warm">+1,69 (El Niño)</span></div>
-        <div class="mini-stat"><span class="lbl">ASO 2026</span><span class="val warm">+2,01 (El Niño)</span></div>
+      <div class="cap">Intensidade recente do RONI (por trimestre)</div>
+      <div style="height:178px;margin-top:12px;">
+        <canvas id="roniIntensityChart"></canvas>
+      </div>
+      <div class="chart-legend" style="margin-top:10px;">
+        <span><i style="background:#f0a98a"></i>Fraco</span>
+        <span><i style="background:#e8734a"></i>Moderado</span>
+        <span><i style="background:#d14f2a"></i>Forte</span>
+        <span><i style="background:#a83a1d"></i>Muito forte</span>
       </div>
     </div>
   </div>
@@ -1926,11 +1929,88 @@ document.querySelectorAll('.toggle-btn').forEach(btn=>{
 
 render('8y');
 
+// ---- intensity (stacked) chart ----
+const RONI_BANDS = [
+  {key:'fraco', lo:0.5, hi:1.0, nino:'#f0a98a', nina:'#8fcac4'},
+  {key:'moderado', lo:1.0, hi:1.5, nino:'#e8734a', nina:'#3fa7a0'},
+  {key:'forte', lo:1.5, hi:2.0, nino:'#d14f2a', nina:'#2a7d78'},
+  {key:'muito forte', lo:2.0, hi:Infinity, nino:'#a83a1d', nina:'#1a5753'},
+];
+
+function bandAmount(av, lo, hi){
+  if(av <= lo) return 0;
+  const capped = hi===Infinity ? av : Math.min(av, hi);
+  return +(capped - lo).toFixed(3);
+}
+
+function renderIntensityChart(){
+  const real = RONI_SERIES.filter(d=>!d.forecast)
+    .slice()
+    .sort((a,b)=> (a.year*12+a.month) - (b.year*12+b.month));
+  const recent = real.slice(-12);
+  const labels = recent.map(labelFor);
+
+  const datasets = [];
+  RONI_BANDS.forEach(b=>{
+    datasets.push({
+      label: 'El Niño ' + b.key,
+      data: recent.map(d => d.roni > 0 ? bandAmount(d.roni, b.lo, b.hi) : 0),
+      backgroundColor: b.nino,
+      stack: 'roni',
+      borderWidth: 0,
+      maxBarThickness: 26,
+    });
+  });
+  RONI_BANDS.forEach(b=>{
+    datasets.push({
+      label: 'La Niña ' + b.key,
+      data: recent.map(d => d.roni < 0 ? -bandAmount(Math.abs(d.roni), b.lo, b.hi) : 0),
+      backgroundColor: b.nina,
+      stack: 'roni',
+      borderWidth: 0,
+      maxBarThickness: 26,
+    });
+  });
+
+  new Chart(document.getElementById('roniIntensityChart').getContext('2d'), {
+    type: 'bar',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          filter: (item) => item.raw !== 0,
+          callbacks: {
+            label: (item) => `${item.dataset.label}: ${Math.abs(item.raw).toFixed(2)}°C`,
+          },
+        },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#9fb4bf', font: { size: 10 } } },
+        y: {
+          grid: { color: 'rgba(159,180,191,0.08)' },
+          ticks: { color: '#9fb4bf', callback: (v) => (v > 0 ? '+' : '') + v },
+        },
+      },
+    },
+  });
+}
+renderIntensityChart();
+
 // ---- episodes tables ----
 function fmtPeak(v){ return (v>0?'+':'') + v.toFixed(1) + '°C'; }
 
+function seasonKey(label){
+  const map = {DJF:1,JFM:2,FMA:3,MAM:4,AMJ:5,MJJ:6,JJA:7,JAS:8,ASO:9,SON:10,OND:11,NDJ:12};
+  const [season, year] = label.split(' ');
+  return parseInt(year)*12 + map[season];
+}
+
 function renderTable(id, type){
   const rows = RONI_EPISODES.filter(e=>e.type===type).slice(0,6);
+  rows.sort((a,b)=> seasonKey(a.start) - seasonKey(b.start));
   const el = document.getElementById(id);
   let html = '<tr><th>Período</th><th>Pico</th><th>Em</th></tr>';
   rows.forEach(e=>{
