@@ -1,0 +1,32 @@
+name: diag_daily
+on:
+  push:
+    branches: [claude/scripts-internet-testing-nnlw4q]
+    paths:
+      - ".github/workflows/diag_daily.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test fetch_daily_series
+        run: |
+          python3 - <<'PYEOF'
+          import json
+          import urllib.parse
+          import urllib.request
+
+          params = {
+              "latitude": -17.7944,
+              "longitude": -50.9281,
+              "daily": "precipitation_sum",
+              "past_days": 7,
+              "forecast_days": 7,
+              "timezone": "America/Sao_Paulo",
+          }
+          url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode(params)
+          with urllib.request.urlopen(url, timeout=30) as resp:
+              data = json.loads(resp.read())
+          print(json.dumps(data["daily"], indent=2))
+          print("num dias:", len(data["daily"]["time"]))
+          PYEOF
