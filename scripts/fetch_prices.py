@@ -58,8 +58,11 @@ def fetch_weekly_prices(ticker: str, divisor: float):
     hist = yf.Ticker(ticker).history(period=f"{WEEKS_BACK * 7}d", interval="1wk")
     out = {}
     for date, row in hist.iterrows():
+        close = row["Close"]
+        if close != close:  # NaN — semana corrente ainda incompleta no yfinance
+            continue
         d = date.strftime("%Y-%m-%d")
-        out[d] = round(float(row["Close"]) / divisor, 4)
+        out[d] = round(float(close) / divisor, 4)
     return out
 
 
@@ -99,6 +102,14 @@ def update_html(html_path: str) -> str:
     # occurrence=2: Bloco 5 (preços) é o SEGUNDO `const DATA = ` no arquivo
     # combinado; o Bloco 4 (posições) é o primeiro. Ver README.
     data = extract_const(html, "DATA", occurrence=2)
+
+    # sanitiza NaN que possam ter ficado de alguma rodada anterior com falha
+    # (ex.: semana corrente incompleta no yfinance) — sem isso, qualquer NaN
+    # já salvo se propaga pra sempre pelas stats/ratio abaixo.
+    for s in data["series"]:
+        for k in list(s.keys()):
+            if k != "date" and s[k] != s[k]:
+                del s[k]
 
     existing_dates = [s["date"] for s in data["series"]]
     # gera candidatos de terça-feira para as últimas WEEKS_BACK semanas
