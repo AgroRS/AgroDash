@@ -7,23 +7,28 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: List CPTEC Eta15km (embrapa feed) directory
+      - name: List CPTEC Eta15km (embrapa feed) directory, following redirects
         run: |
           set +e
-          echo "=== HTTP listing: ftp.cptec.inpe.br/modelos/io/tempo/regional/Eta15km/embrapa/ ==="
-          curl -s --max-time 30 "http://ftp.cptec.inpe.br/modelos/io/tempo/regional/Eta15km/embrapa/" | head -c 4000
+          echo "=== HTTPS listing (follow redirects): Eta15km/embrapa ==="
+          curl -sL --max-time 30 "https://ftp.cptec.inpe.br/modelos/io/tempo/regional/Eta15km/embrapa/" -o listing.html
+          echo "exit=$?"
+          wc -c listing.html
+          grep -oE 'href="[^"]+"' listing.html | head -60
           echo
-          echo
-          echo "=== FTP listing: ftp://ftp.inmet.gov.br/cosmo/ ==="
-          curl -s --max-time 30 "ftp://ftp.inmet.gov.br/cosmo/" | head -c 4000
+          echo "=== FTP listing (verbose): ftp.inmet.gov.br/cosmo/ ==="
+          curl -v --max-time 30 "ftp://ftp.inmet.gov.br/cosmo/" 2>&1 | tail -60
           exit 0
 
-      - name: Try to find and download one recent GRIB file
+      - name: Drill into most recent date folder on CPTEC side (if any)
         run: |
           set +e
-          echo "=== recursive-ish listing attempt (today/latest dirs) ==="
-          curl -s --max-time 30 "http://ftp.cptec.inpe.br/modelos/io/tempo/regional/Eta15km/embrapa/" -o listing.html
-          cat listing.html | grep -oE 'href="[^"]+"' | head -50
+          LATEST=$(grep -oE 'href="[0-9]+/?"' listing.html | sed 's/href="//;s/"//' | sort | tail -3)
+          echo "candidate date-like folders: $LATEST"
+          for d in $LATEST; do
+            echo "--- https://ftp.cptec.inpe.br/modelos/io/tempo/regional/Eta15km/embrapa/$d ---"
+            curl -sL --max-time 30 "https://ftp.cptec.inpe.br/modelos/io/tempo/regional/Eta15km/embrapa/$d" | grep -oE 'href="[^"]+"' | tail -20
+          done
           exit 0
 
       - name: Install GRIB tooling
@@ -31,8 +36,3 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq libeccodes-dev libeccodes-tools
           pip install -q cfgrib xarray eccodes
-
-      - name: Report eccodes/cfgrib availability
-        run: |
-          python3 -c "import cfgrib; print('cfgrib OK', cfgrib.__version__)"
-          which wgrib2 || echo "wgrib2 not present (ok, using cfgrib)"
