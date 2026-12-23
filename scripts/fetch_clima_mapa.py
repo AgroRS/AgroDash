@@ -24,6 +24,7 @@ import json
 import math
 import os
 import sys
+import time
 import urllib.parse
 import urllib.request
 
@@ -198,15 +199,38 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
 MAPS_SUBDIR = "mapas_clima"  # dentro do diretório do index.html do membro
 
 
-def generate_maps(out_dir, background="satellite"):
+def generate_maps(out_dir, background="satellite", attempts=3):
+    """
+    Cada praça é isolada: timeout/erro transitório (comum na busca dos
+    tiles de satélite, que faz várias requisições pequenas) não deve
+    derrubar as outras 4. Tenta algumas vezes por praça antes de desistir
+    dela; só levanta erro pro chamador se NENHUMA praça gerou mapa.
+    """
     os.makedirs(out_dir, exist_ok=True)
+    ok_count = 0
     for praca in PRACAS:
-        lats, lons = build_mesh(praca["lat"], praca["lon"])
-        data = fetch_mesh_precip(lats, lons)
-        accum = [accumulated_precip(d) for d in data]
         out_path = os.path.join(out_dir, f"mapa_chuva_{praca['id']}.png")
-        render_map(praca, lats, lons, accum, out_path, background=background)
-        print(f"[{praca['nome']}] OK -> {out_path} (acumulado min={min(accum):.1f}mm max={max(accum):.1f}mm)")
+        last_err = None
+        for attempt in range(1, attempts + 1):
+            try:
+                lats, lons = build_mesh(praca["lat"], praca["lon"])
+                data = fetch_mesh_precip(lats, lons)
+                accum = [accumulated_precip(d) for d in data]
+                render_map(praca, lats, lons, accum, out_path, background=background)
+                print(f"[{praca['nome']}] OK -> {out_path} (acumulado min={min(accum):.1f}mm max={max(accum):.1f}mm)")
+                ok_count += 1
+                last_err = None
+                break
+            except Exception as e:
+                last_err = e
+                print(f"[{praca['nome']}] tentativa {attempt}/{attempts} falhou: {e}")
+                if attempt < attempts:
+                    time.sleep(5 * attempt)
+        if last_err is not None:
+            print(f"[{praca['nome']}] FALHOU (mapa anterior, se existir, foi mantido): {last_err}")
+
+    if ok_count == 0:
+        raise RuntimeError("nenhuma das 5 praças gerou mapa — ver erros acima")
 
 
 def update_html(html_path):
