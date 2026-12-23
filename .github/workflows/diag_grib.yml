@@ -1,0 +1,38 @@
+name: DIAG GRIB numerical model access (temporário)
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: List CPTEC Eta15km (embrapa feed) directory
+        run: |
+          set +e
+          echo "=== HTTP listing: ftp.cptec.inpe.br/modelos/io/tempo/regional/Eta15km/embrapa/ ==="
+          curl -s --max-time 30 "http://ftp.cptec.inpe.br/modelos/io/tempo/regional/Eta15km/embrapa/" | head -c 4000
+          echo
+          echo
+          echo "=== FTP listing: ftp://ftp.inmet.gov.br/cosmo/ ==="
+          curl -s --max-time 30 "ftp://ftp.inmet.gov.br/cosmo/" | head -c 4000
+          exit 0
+
+      - name: Try to find and download one recent GRIB file
+        run: |
+          set +e
+          echo "=== recursive-ish listing attempt (today/latest dirs) ==="
+          curl -s --max-time 30 "http://ftp.cptec.inpe.br/modelos/io/tempo/regional/Eta15km/embrapa/" -o listing.html
+          cat listing.html | grep -oE 'href="[^"]+"' | head -50
+          exit 0
+
+      - name: Install GRIB tooling
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libeccodes-dev libeccodes-tools
+          pip install -q cfgrib xarray eccodes
+
+      - name: Report eccodes/cfgrib availability
+        run: |
+          python3 -c "import cfgrib; print('cfgrib OK', cfgrib.__version__)"
+          which wgrib2 || echo "wgrib2 not present (ok, using cfgrib)"
