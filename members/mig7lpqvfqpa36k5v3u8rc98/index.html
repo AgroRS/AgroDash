@@ -1665,7 +1665,7 @@
       <span class="mark">DASHAGRO</span>
       <h1>Posição de Hedge Funds <span>· CFTC COT</span></h1>
     </div>
-    <div class="updated">FONTE: CFTC · LEGACY COT (NON-COMMERCIAL)<br>HISTÓRICO ATÉ: <b>04/AGO/2026</b></div>
+    <div class="updated">FONTE: CFTC · LEGACY COT (NON-COMMERCIAL)<br>HISTÓRICO ATÉ: <b id="b4_updatedDate">—</b></div>
   </div>
 
   <div class="crop-tabs">
@@ -2620,6 +2620,13 @@ Object.keys(LABELS).forEach(key => {
   renderStatusCards(key);
   renderChart(key);
 });
+
+(function(){
+  const MESES = ['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
+  const dt = new Date(DATA.soja.current_date+'T00:00:00');
+  document.getElementById('b4_updatedDate').textContent =
+    String(dt.getDate()).padStart(2,'0') + '/' + MESES[dt.getMonth()] + '/' + dt.getFullYear();
+})();
 
 })();
 </script>
