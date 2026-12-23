@@ -25,10 +25,13 @@ import sys
 import urllib.parse
 import urllib.request
 
+import math
+
 import contextily as cx
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
+import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 from scipy.interpolate import griddata
 
@@ -83,6 +86,19 @@ def accumulated_precip(point_data):
     return sum(v for v in vals if v is not None)
 
 
+def nice_levels(top, target_n=6):
+    """Níveis 'redondos' (tipo mapa topográfico) em vez de divisão linear crua."""
+    if top <= 0:
+        return np.array([0, 1])
+    raw_step = top / target_n
+    magnitude = 10 ** math.floor(math.log10(raw_step))
+    for m in (1, 2, 2.5, 5, 10):
+        step = m * magnitude
+        if raw_step <= step:
+            break
+    return np.arange(0, top + step, step)
+
+
 def render_map(praca, lats, lons, accum_mm, out_path):
     lat_arr = np.array(lats)
     lon_arr = np.array(lons)
@@ -96,10 +112,12 @@ def render_map(praca, lats, lons, accum_mm, out_path):
 
     fig, ax = plt.subplots(figsize=(6.5, 6), dpi=150)
     top = max(float(val_arr.max()), 1.0)
-    levels = np.linspace(0, top, 12)
+    levels_fill = np.linspace(0, top, 12)   # gradiente suave de fundo
+    levels_line = nice_levels(top)          # poucas linhas "redondas" com rótulo
+
     cf = ax.contourf(
-        grid_lon, grid_lat, grid_val, levels=levels, cmap="YlGnBu",
-        extend="max", alpha=0.35,
+        grid_lon, grid_lat, grid_val, levels=levels_fill, cmap="YlGnBu",
+        extend="max", alpha=0.22,
     )
 
     # fundo de satélite (Esri World Imagery) pro produtor se localizar;
@@ -108,6 +126,16 @@ def render_map(praca, lats, lons, accum_mm, out_path):
     ax.set_xlim(lon_arr.min(), lon_arr.max())
     ax.set_ylim(lat_arr.min(), lat_arr.max())
     cx.add_basemap(ax, crs="EPSG:4326", source=SATELLITE_SOURCE, attribution=False)
+
+    # bordas mais grossas nos níveis "redondos", com rótulo em mm — dá o
+    # balizamento (tipo curva de nível) sem precisar do preenchimento forte
+    cs = ax.contour(
+        grid_lon, grid_lat, grid_val, levels=levels_line, cmap="YlGnBu",
+        linewidths=1.8, vmin=levels_fill.min(), vmax=levels_fill.max(),
+    )
+    labels = ax.clabel(cs, inline=True, fontsize=7, fmt=lambda v: f"{v:.0f} mm")
+    for t in labels:
+        t.set_path_effects([pe.withStroke(linewidth=2.5, foreground="white")])
 
     ax.scatter(lon_arr, lat_arr, s=10, c="white", edgecolors="#333333", linewidths=0.5, alpha=0.7)
     ax.scatter(
