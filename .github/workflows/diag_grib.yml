@@ -7,32 +7,22 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: List CPTEC Eta15km (embrapa feed) directory, following redirects
+      - name: Inspect CPTEC 196-byte response body
         run: |
           set +e
-          echo "=== HTTPS listing (follow redirects): Eta15km/embrapa ==="
           curl -sL --max-time 30 "https://ftp.cptec.inpe.br/modelos/io/tempo/regional/Eta15km/embrapa/" -o listing.html
-          echo "exit=$?"
-          wc -c listing.html
-          grep -oE 'href="[^"]+"' listing.html | head -60
-          echo
-          echo "=== FTP listing (verbose): ftp.inmet.gov.br/cosmo/ ==="
-          curl -v --max-time 30 "ftp://ftp.inmet.gov.br/cosmo/" 2>&1 | tail -60
+          echo "--- listing.html content ---"
+          cat listing.html
+          echo "--- status only ---"
+          curl -s -o /dev/null -w "%{http_code}\n" -L --max-time 30 "https://ftp.cptec.inpe.br/modelos/io/tempo/regional/Eta15km/embrapa/"
           exit 0
 
-      - name: Drill into most recent date folder on CPTEC side (if any)
+      - name: Test Open-Meteo gridded point query (no key, multi lat/lon)
         run: |
           set +e
-          LATEST=$(grep -oE 'href="[0-9]+/?"' listing.html | sed 's/href="//;s/"//' | sort | tail -3)
-          echo "candidate date-like folders: $LATEST"
-          for d in $LATEST; do
-            echo "--- https://ftp.cptec.inpe.br/modelos/io/tempo/regional/Eta15km/embrapa/$d ---"
-            curl -sL --max-time 30 "https://ftp.cptec.inpe.br/modelos/io/tempo/regional/Eta15km/embrapa/$d" | grep -oE 'href="[^"]+"' | tail -20
-          done
+          echo "=== multi-point daily precipitation, 7 days, 3 praças (Rio Verde-GO, Sorriso-MT, Cascavel-PR) ==="
+          curl -s --max-time 30 "https://api.open-meteo.com/v1/forecast?latitude=-17.80,-12.54,-24.95&longitude=-50.93,-55.72,-53.46&daily=precipitation_sum,temperature_2m_max,temperature_2m_min&forecast_days=10&timezone=America%2FSao_Paulo"
+          echo
+          echo "=== HTTP status ==="
+          curl -s -o /dev/null -w "%{http_code}\n" --max-time 30 "https://api.open-meteo.com/v1/forecast?latitude=-17.80&longitude=-50.93&daily=precipitation_sum&forecast_days=16&timezone=America%2FSao_Paulo"
           exit 0
-
-      - name: Install GRIB tooling
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libeccodes-dev libeccodes-tools
-          pip install -q cfgrib xarray eccodes
