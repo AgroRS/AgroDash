@@ -105,12 +105,11 @@ def nice_levels(top, target_n=6):
 
 def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
     """
-    background="satellite": fundo de satélite (Esri World Imagery) com
-    preenchimento bem transparente + linhas "redondas" grossas rotuladas.
-
-    background="none": estilo mapa de isoietas clássico — sem fundo,
-    sem preenchimento, só as linhas coloridas (grossas nos níveis
-    "redondos" com rótulo, finas nos níveis intermediários).
+    Estilo final: isoietas (sem preenchimento, só linhas — grossas nos
+    níveis "redondos" com rótulo, finas nos intermediários) sobre um
+    fundo. background="satellite" usa imagem de satélite (Esri World
+    Imagery) por trás das linhas; background="none" deixa um fundo
+    neutro (útil só pra comparar/testar o estilo das linhas isolado).
     """
     lat_arr = np.array(lats)
     lon_arr = np.array(lons)
@@ -138,12 +137,9 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
     ax.set_ylim(lat_arr.min(), lat_arr.max())
 
     if background == "satellite":
-        ax.contourf(
-            grid_lon, grid_lat, grid_val, levels=levels_fill, cmap="YlGnBu",
-            extend="max", alpha=0.22,
-        )
         # crs="EPSG:4326" deixa o contextily reprojetar os tiles pra lat/lon,
-        # que é o sistema que já usamos nos eixos.
+        # que é o sistema que já usamos nos eixos. Sem contourf de
+        # preenchimento — só as linhas de isoieta por cima do satélite.
         cx.add_basemap(ax, crs="EPSG:4326", source=SATELLITE_SOURCE, attribution=False)
     else:
         ax.set_facecolor("#fbfbf8")
