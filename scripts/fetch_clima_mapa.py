@@ -21,11 +21,11 @@ Uso:
     python scripts/fetch_clima_mapa.py [dir_de_saida]
 """
 import json
+import math
+import os
 import sys
 import urllib.parse
 import urllib.request
-
-import math
 
 import contextily as cx
 import numpy as np
@@ -195,16 +195,36 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
     plt.close(fig)
 
 
-def main():
-    out_dir = sys.argv[1] if len(sys.argv) > 1 else "."
-    background = sys.argv[2] if len(sys.argv) > 2 else "satellite"
+MAPS_SUBDIR = "mapas_clima"  # dentro do diretório do index.html do membro
+
+
+def generate_maps(out_dir, background="satellite"):
+    os.makedirs(out_dir, exist_ok=True)
     for praca in PRACAS:
         lats, lons = build_mesh(praca["lat"], praca["lon"])
         data = fetch_mesh_precip(lats, lons)
         accum = [accumulated_precip(d) for d in data]
-        out_path = f"{out_dir}/mapa_chuva_{praca['id']}.png"
+        out_path = os.path.join(out_dir, f"mapa_chuva_{praca['id']}.png")
         render_map(praca, lats, lons, accum, out_path, background=background)
         print(f"[{praca['nome']}] OK -> {out_path} (acumulado min={min(accum):.1f}mm max={max(accum):.1f}mm)")
+
+
+def update_html(html_path):
+    """
+    Não edita o HTML (esse fetcher não mexe em const nenhuma) — só
+    gera/atualiza os PNGs dentro de <dir do index.html>/mapas_clima/.
+    Mantido com esse nome só pra encaixar no mesmo padrão de chamada
+    dos outros fetchers no main.py (run_step espera uma função de 1
+    argumento — o path do index.html).
+    """
+    out_dir = os.path.join(os.path.dirname(os.path.abspath(html_path)), MAPS_SUBDIR)
+    generate_maps(out_dir)
+
+
+def main():
+    out_dir = sys.argv[1] if len(sys.argv) > 1 else "."
+    background = sys.argv[2] if len(sys.argv) > 2 else "satellite"
+    generate_maps(out_dir, background=background)
 
 
 if __name__ == "__main__":
