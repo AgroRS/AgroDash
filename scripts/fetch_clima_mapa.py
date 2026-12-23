@@ -99,7 +99,7 @@ def render_map(praca, lats, lons, accum_mm, out_path):
     levels = np.linspace(0, top, 12)
     cf = ax.contourf(
         grid_lon, grid_lat, grid_val, levels=levels, cmap="YlGnBu",
-        extend="max", alpha=0.55,
+        extend="max", alpha=0.35,
     )
 
     # fundo de satélite (Esri World Imagery) pro produtor se localizar;
