@@ -103,7 +103,15 @@ def nice_levels(top, target_n=6):
     return np.arange(0, top + step, step)
 
 
-def render_map(praca, lats, lons, accum_mm, out_path):
+def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
+    """
+    background="satellite": fundo de satélite (Esri World Imagery) com
+    preenchimento bem transparente + linhas "redondas" grossas rotuladas.
+
+    background="none": estilo mapa de isoietas clássico — sem fundo,
+    sem preenchimento, só as linhas coloridas (grossas nos níveis
+    "redondos" com rótulo, finas nos níveis intermediários).
+    """
     lat_arr = np.array(lats)
     lon_arr = np.array(lons)
     val_arr = np.array(accum_mm)
@@ -121,32 +129,51 @@ def render_map(praca, lats, lons, accum_mm, out_path):
 
     fig, ax = plt.subplots(figsize=(6.5, 6), dpi=150)
     top = max(float(val_arr.max()), 1.0)
-    levels_fill = np.linspace(0, top, 12)   # gradiente suave de fundo
-    levels_line = nice_levels(top)          # poucas linhas "redondas" com rótulo
+    levels_fill = np.linspace(0, top, 12)   # gradiente suave de fundo (só no modo satélite)
+    levels_major = nice_levels(top)         # poucas linhas "redondas" com rótulo
+    major_step = levels_major[1] - levels_major[0] if len(levels_major) > 1 else top
+    levels_minor = np.arange(major_step / 2, top, major_step)  # intermediárias, sem rótulo
 
-    cf = ax.contourf(
-        grid_lon, grid_lat, grid_val, levels=levels_fill, cmap="YlGnBu",
-        extend="max", alpha=0.22,
-    )
-
-    # fundo de satélite (Esri World Imagery) pro produtor se localizar;
-    # crs="EPSG:4326" deixa o contextily reprojetar os tiles pra lat/lon,
-    # que é o sistema que já usamos nos eixos.
     ax.set_xlim(lon_arr.min(), lon_arr.max())
     ax.set_ylim(lat_arr.min(), lat_arr.max())
-    cx.add_basemap(ax, crs="EPSG:4326", source=SATELLITE_SOURCE, attribution=False)
 
-    # bordas mais grossas nos níveis "redondos", com rótulo em mm — dá o
-    # balizamento (tipo curva de nível) sem precisar do preenchimento forte
+    if background == "satellite":
+        ax.contourf(
+            grid_lon, grid_lat, grid_val, levels=levels_fill, cmap="YlGnBu",
+            extend="max", alpha=0.22,
+        )
+        # crs="EPSG:4326" deixa o contextily reprojetar os tiles pra lat/lon,
+        # que é o sistema que já usamos nos eixos.
+        cx.add_basemap(ax, crs="EPSG:4326", source=SATELLITE_SOURCE, attribution=False)
+    else:
+        ax.set_facecolor("#fbfbf8")
+        ax.grid(True, linewidth=0.4, color="#dddddd", zorder=0)
+
+    # mappable só pra colorbar — não depende de ter desenhado preenchimento
+    # (no modo "none" não tem contourf visível, mas a escala de cor continua)
+    norm = matplotlib.colors.Normalize(vmin=levels_fill.min(), vmax=levels_fill.max())
+    sm = matplotlib.cm.ScalarMappable(norm=norm, cmap="YlGnBu")
+    sm.set_array([])
+
+    # linhas intermediárias (finas, sem rótulo) — dão referência de gradiente
+    # entre um nível "redondo" e outro, sem precisar de preenchimento
+    if len(levels_minor) > 0:
+        ax.contour(
+            grid_lon, grid_lat, grid_val, levels=levels_minor, cmap="YlGnBu",
+            linewidths=0.8, alpha=0.8, vmin=levels_fill.min(), vmax=levels_fill.max(),
+        )
+
+    # linhas "redondas" grossas, com rótulo em mm — o balizamento principal
     cs = ax.contour(
-        grid_lon, grid_lat, grid_val, levels=levels_line, cmap="YlGnBu",
+        grid_lon, grid_lat, grid_val, levels=levels_major, cmap="YlGnBu",
         linewidths=1.8, vmin=levels_fill.min(), vmax=levels_fill.max(),
     )
     labels = ax.clabel(cs, inline=True, fontsize=7, fmt=lambda v: f"{v:.0f} mm")
     for t in labels:
         t.set_path_effects([pe.withStroke(linewidth=2.5, foreground="white")])
 
-    ax.scatter(lon_arr, lat_arr, s=10, c="white", edgecolors="#333333", linewidths=0.5, alpha=0.7)
+    point_color = "white" if background == "satellite" else "#555555"
+    ax.scatter(lon_arr, lat_arr, s=10, c=point_color, edgecolors="#333333", linewidths=0.5, alpha=0.7)
     ax.scatter(
         [praca["lon"]], [praca["lat"]],
         s=160, marker="*", c="#e8734a", edgecolors="white", linewidths=1.2, zorder=5,
@@ -154,14 +181,15 @@ def render_map(praca, lats, lons, accum_mm, out_path):
     ax.set_xlabel("Longitude")
     ax.set_ylabel("Latitude")
     ax.set_aspect("equal")
-    cbar = fig.colorbar(cf, ax=ax, shrink=0.85)
+    cbar = fig.colorbar(sm, ax=ax, shrink=0.85)
     cbar.set_label("mm acumulados")
-    ax.text(
-        0.01, 0.01, "Imagem: Esri World Imagery",
-        transform=ax.transAxes, fontsize=6, color="white",
-        ha="left", va="bottom",
-        bbox=dict(facecolor="black", alpha=0.4, pad=1, linewidth=0),
-    )
+    if background == "satellite":
+        ax.text(
+            0.01, 0.01, "Imagem: Esri World Imagery",
+            transform=ax.transAxes, fontsize=6, color="white",
+            ha="left", va="bottom",
+            bbox=dict(facecolor="black", alpha=0.4, pad=1, linewidth=0),
+        )
     fig.tight_layout(rect=[0, 0, 1, 0.94])
     fig.suptitle(
         f"{praca['nome']} — chuva acumulada prevista (próx. {FORECAST_DAYS} dias)",
