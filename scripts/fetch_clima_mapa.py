@@ -88,7 +88,7 @@ def render_map(praca, lats, lons, accum_mm, out_path):
     ]
     grid_val = griddata((lat_arr, lon_arr), val_arr, (grid_lat, grid_lon), method="cubic")
 
-    fig, ax = plt.subplots(figsize=(6, 6), dpi=150)
+    fig, ax = plt.subplots(figsize=(6.5, 6), dpi=150)
     top = max(float(val_arr.max()), 1.0)
     levels = np.linspace(0, top, 12)
     cf = ax.contourf(grid_lon, grid_lat, grid_val, levels=levels, cmap="YlGnBu", extend="max")
@@ -97,13 +97,16 @@ def render_map(praca, lats, lons, accum_mm, out_path):
         [praca["lon"]], [praca["lat"]],
         s=140, marker="*", c="#e8734a", edgecolors="white", linewidths=1, zorder=5,
     )
-    ax.set_title(f"{praca['nome']} — chuva acumulada prevista (próx. {FORECAST_DAYS} dias)", fontsize=11)
     ax.set_xlabel("Longitude")
     ax.set_ylabel("Latitude")
     ax.set_aspect("equal")
     cbar = fig.colorbar(cf, ax=ax, shrink=0.85)
     cbar.set_label("mm acumulados")
-    fig.tight_layout()
+    fig.tight_layout(rect=[0, 0, 1, 0.94])
+    fig.suptitle(
+        f"{praca['nome']} — chuva acumulada prevista (próx. {FORECAST_DAYS} dias)",
+        fontsize=11, x=0.42, y=0.99,
+    )
     fig.savefig(out_path)
     plt.close(fig)
 
