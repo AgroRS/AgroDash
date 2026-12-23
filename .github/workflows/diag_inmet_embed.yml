@@ -9,11 +9,17 @@ jobs:
     steps:
       - name: Check headers for mapas.inmet.gov.br
         run: |
+          set +e
+          echo "=== DNS ==="
+          getent hosts mapas.inmet.gov.br
+          getent hosts portal.inmet.gov.br
+          echo
           echo "=== mapas.inmet.gov.br ==="
-          curl -sIL --max-time 20 "https://mapas.inmet.gov.br/" || echo "curl falhou"
+          curl -v -sIL --max-time 20 "https://mapas.inmet.gov.br/" 2>&1
           echo
           echo "=== portal.inmet.gov.br ==="
-          curl -sIL --max-time 20 "https://portal.inmet.gov.br/" || echo "curl falhou"
+          curl -v -sIL --max-time 20 "https://portal.inmet.gov.br/" 2>&1
           echo
           echo "=== portal.inmet.gov.br/servicos/previsao-do-tempo ==="
-          curl -sIL --max-time 20 "https://portal.inmet.gov.br/servicos/previsao-do-tempo" || echo "curl falhou"
+          curl -v -sIL --max-time 20 "https://portal.inmet.gov.br/servicos/previsao-do-tempo" 2>&1
+          exit 0
