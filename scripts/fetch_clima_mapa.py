@@ -27,9 +27,13 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 
 import contextily as cx
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from inject_utils import load_html, save_html, replace_const, extract_const  # noqa: E402
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.patheffects as pe
@@ -205,9 +209,13 @@ def generate_maps(out_dir, background="satellite", attempts=3):
     tiles de satélite, que faz várias requisições pequenas) não deve
     derrubar as outras 4. Tenta algumas vezes por praça antes de desistir
     dela; só levanta erro pro chamador se NENHUMA praça gerou mapa.
+
+    Retorna {praca_id: {"min_mm":..., "max_mm":...}} só das que deram certo
+    (uma praça que falhou simplesmente não entra no dict — o PNG antigo
+    dela, se existir, fica como estava).
     """
     os.makedirs(out_dir, exist_ok=True)
-    ok_count = 0
+    results = {}
     for praca in PRACAS:
         out_path = os.path.join(out_dir, f"mapa_chuva_{praca['id']}.png")
         last_err = None
@@ -218,7 +226,7 @@ def generate_maps(out_dir, background="satellite", attempts=3):
                 accum = [accumulated_precip(d) for d in data]
                 render_map(praca, lats, lons, accum, out_path, background=background)
                 print(f"[{praca['nome']}] OK -> {out_path} (acumulado min={min(accum):.1f}mm max={max(accum):.1f}mm)")
-                ok_count += 1
+                results[praca["id"]] = {"min_mm": round(min(accum), 1), "max_mm": round(max(accum), 1)}
                 last_err = None
                 break
             except Exception as e:
@@ -229,20 +237,42 @@ def generate_maps(out_dir, background="satellite", attempts=3):
         if last_err is not None:
             print(f"[{praca['nome']}] FALHOU (mapa anterior, se existir, foi mantido): {last_err}")
 
-    if ok_count == 0:
+    if not results:
         raise RuntimeError("nenhuma das 5 praças gerou mapa — ver erros acima")
+    return results
+
+
+WEEKLY_WEEKDAY = 0  # 0 = segunda-feira (UTC)
+
+
+def _deve_rodar_hoje():
+    """
+    Cadência própria desse fetcher: 1x/semana (não 3x/semana como o
+    resto do pipeline), porque as imagens com satélite pesam ~10x mais
+    que os dados em texto/JSON dos outros blocos — rodar só 1x/semana
+    reduz o crescimento do histórico do git.
+    Disparo manual (workflow_dispatch) ignora a cadência, pra facilitar teste.
+    """
+    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        return True
+    return datetime.now(timezone.utc).weekday() == WEEKLY_WEEKDAY
 
 
 def update_html(html_path):
-    """
-    Não edita o HTML (esse fetcher não mexe em const nenhuma) — só
-    gera/atualiza os PNGs dentro de <dir do index.html>/mapas_clima/.
-    Mantido com esse nome só pra encaixar no mesmo padrão de chamada
-    dos outros fetchers no main.py (run_step espera uma função de 1
-    argumento — o path do index.html).
-    """
+    if not _deve_rodar_hoje():
+        print("[mapa_clima] cadência semanal (só segunda-feira UTC) — hoje não é o dia, pulando.")
+        return load_html(html_path)
+
     out_dir = os.path.join(os.path.dirname(os.path.abspath(html_path)), MAPS_SUBDIR)
-    generate_maps(out_dir)
+    results = generate_maps(out_dir)
+
+    html = load_html(html_path)
+    meta = extract_const(html, "MAPA_CLIMA_META")
+    for praca_id, stats in results.items():
+        meta["pracas"][praca_id]["min_mm"] = stats["min_mm"]
+        meta["pracas"][praca_id]["max_mm"] = stats["max_mm"]
+    meta["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return replace_const(html, "MAPA_CLIMA_META", meta)
 
 
 def main():
