@@ -1,0 +1,123 @@
+"""
+Bloco 1 · Clima — mapas regionais de chuva prevista (camada produtor).
+
+MVP sem zoom livre: gera um PNG por praça-piloto, cada um cobrindo uma
+malha fixa de pontos ao redor da cidade de referência (sem pan/zoom
+interativo — decisão tomada com o usuário depois de confirmar que o
+mapa oficial do INMET não aceita embed, ver commits anteriores).
+
+Fonte de dado: Open-Meteo (https://open-meteo.com), gratuita e sem
+chave. NÃO é o GRIB bruto do INMET/CPTEC — testamos e o acesso público
+a isso está fechado hoje (FTP do INMET exige login; o único caminho
+HTTP do CPTEC encontrado em pesquisa, Eta15km/embrapa, devolve 404).
+Open-Meteo reempacota modelos internacionais (ECMWF/GFS/ICON etc.) por
+ponto lat/lon; aqui simulamos a visão espacial consultando uma malha de
+pontos em vez de um único ponto por cidade.
+
+Limite físico, não só de fonte: habilidade de previsão cai muito depois
+de ~7-10 dias — por isso o acumulado é sobre os próximos 7 dias, não 15.
+
+Uso:
+    python scripts/fetch_clima_mapa.py [dir_de_saida]
+"""
+import json
+import sys
+import urllib.parse
+import urllib.request
+
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from scipy.interpolate import griddata
+
+OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+
+MESH_N = 5        # pontos por lado (5x5 = 25 pontos por praça)
+MESH_STEP = 0.4   # graus entre pontos (~44 km)
+FORECAST_DAYS = 7  # limite de habilidade de previsão razoável
+
+PRACAS = [
+    {"id": "rio_verde_go", "nome": "Rio Verde (GO)", "lat": -17.7944, "lon": -50.9281},
+    {"id": "sorriso_mt", "nome": "Sorriso (MT)", "lat": -12.5453, "lon": -55.7217},
+    {"id": "cascavel_pr", "nome": "Cascavel (PR)", "lat": -24.9555, "lon": -53.4552},
+    {"id": "chapadao_sul_ms", "nome": "Chapadão do Sul (MS)", "lat": -18.7917, "lon": -52.6263},
+    {"id": "passo_fundo_rs", "nome": "Passo Fundo (RS)", "lat": -28.2576, "lon": -52.4091},
+]
+
+
+def build_mesh(center_lat, center_lon, n=MESH_N, step=MESH_STEP):
+    half = n // 2
+    lats, lons = [], []
+    for i in range(n):
+        for j in range(n):
+            lats.append(round(center_lat + (i - half) * step, 4))
+            lons.append(round(center_lon + (j - half) * step, 4))
+    return lats, lons
+
+
+def fetch_mesh_precip(lats, lons, forecast_days=FORECAST_DAYS):
+    params = {
+        "latitude": ",".join(str(v) for v in lats),
+        "longitude": ",".join(str(v) for v in lons),
+        "daily": "precipitation_sum",
+        "forecast_days": forecast_days,
+        "timezone": "America/Sao_Paulo",
+    }
+    url = OPEN_METEO_URL + "?" + urllib.parse.urlencode(params)
+    with urllib.request.urlopen(url, timeout=30) as resp:
+        data = json.loads(resp.read())
+    if isinstance(data, dict):  # API devolve objeto único se só 1 ponto for pedido
+        data = [data]
+    return data
+
+
+def accumulated_precip(point_data):
+    vals = point_data["daily"]["precipitation_sum"]
+    return sum(v for v in vals if v is not None)
+
+
+def render_map(praca, lats, lons, accum_mm, out_path):
+    lat_arr = np.array(lats)
+    lon_arr = np.array(lons)
+    val_arr = np.array(accum_mm)
+
+    grid_lat, grid_lon = np.mgrid[
+        lat_arr.min():lat_arr.max():200j,
+        lon_arr.min():lon_arr.max():200j,
+    ]
+    grid_val = griddata((lat_arr, lon_arr), val_arr, (grid_lat, grid_lon), method="cubic")
+
+    fig, ax = plt.subplots(figsize=(6, 6), dpi=150)
+    top = max(float(val_arr.max()), 1.0)
+    levels = np.linspace(0, top, 12)
+    cf = ax.contourf(grid_lon, grid_lat, grid_val, levels=levels, cmap="YlGnBu", extend="max")
+    ax.scatter(lon_arr, lat_arr, s=8, c="#333333", alpha=0.3)
+    ax.scatter(
+        [praca["lon"]], [praca["lat"]],
+        s=140, marker="*", c="#e8734a", edgecolors="white", linewidths=1, zorder=5,
+    )
+    ax.set_title(f"{praca['nome']} — chuva acumulada prevista (próx. {FORECAST_DAYS} dias)", fontsize=11)
+    ax.set_xlabel("Longitude")
+    ax.set_ylabel("Latitude")
+    ax.set_aspect("equal")
+    cbar = fig.colorbar(cf, ax=ax, shrink=0.85)
+    cbar.set_label("mm acumulados")
+    fig.tight_layout()
+    fig.savefig(out_path)
+    plt.close(fig)
+
+
+def main():
+    out_dir = sys.argv[1] if len(sys.argv) > 1 else "."
+    for praca in PRACAS:
+        lats, lons = build_mesh(praca["lat"], praca["lon"])
+        data = fetch_mesh_precip(lats, lons)
+        accum = [accumulated_precip(d) for d in data]
+        out_path = f"{out_dir}/mapa_chuva_{praca['id']}.png"
+        render_map(praca, lats, lons, accum, out_path)
+        print(f"[{praca['nome']}] OK -> {out_path} (acumulado min={min(accum):.1f}mm max={max(accum):.1f}mm)")
+
+
+if __name__ == "__main__":
+    main()
