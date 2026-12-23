@@ -34,6 +34,10 @@ matplotlib.use("Agg")
 import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 from scipy.interpolate import griddata
+from scipy.ndimage import gaussian_filter
+
+GRID_RES = 300j     # resolução da malha de interpolação (quanto maior, mais fluida a linha)
+SMOOTH_SIGMA = 6     # desvio padrão do suavizador gaussiano, em "pixels" da malha
 
 # Esri World Imagery via contextily: satélite gratuito, sem chave.
 # Google Maps/Earth e Bing exigiriam chave de API paga com limite de uso —
@@ -105,10 +109,15 @@ def render_map(praca, lats, lons, accum_mm, out_path):
     val_arr = np.array(accum_mm)
 
     grid_lat, grid_lon = np.mgrid[
-        lat_arr.min():lat_arr.max():200j,
-        lon_arr.min():lon_arr.max():200j,
+        lat_arr.min():lat_arr.max():GRID_RES,
+        lon_arr.min():lon_arr.max():GRID_RES,
     ]
     grid_val = griddata((lat_arr, lon_arr), val_arr, (grid_lat, grid_lon), method="cubic")
+    # cubic deixa buraco (NaN) fora do casco convexo dos pontos; preenche
+    # com "nearest" antes de suavizar pra não cortar a malha no gaussian_filter
+    grid_val_nearest = griddata((lat_arr, lon_arr), val_arr, (grid_lat, grid_lon), method="nearest")
+    grid_val = np.where(np.isnan(grid_val), grid_val_nearest, grid_val)
+    grid_val = gaussian_filter(grid_val, sigma=SMOOTH_SIGMA)
 
     fig, ax = plt.subplots(figsize=(6.5, 6), dpi=150)
     top = max(float(val_arr.max()), 1.0)
