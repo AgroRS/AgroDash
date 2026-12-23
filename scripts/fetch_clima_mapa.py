@@ -201,12 +201,13 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
 
 def main():
     out_dir = sys.argv[1] if len(sys.argv) > 1 else "."
+    background = sys.argv[2] if len(sys.argv) > 2 else "satellite"
     for praca in PRACAS:
         lats, lons = build_mesh(praca["lat"], praca["lon"])
         data = fetch_mesh_precip(lats, lons)
         accum = [accumulated_precip(d) for d in data]
         out_path = f"{out_dir}/mapa_chuva_{praca['id']}.png"
-        render_map(praca, lats, lons, accum, out_path)
+        render_map(praca, lats, lons, accum, out_path, background=background)
         print(f"[{praca['nome']}] OK -> {out_path} (acumulado min={min(accum):.1f}mm max={max(accum):.1f}mm)")
 
 

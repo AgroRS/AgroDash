@@ -1,0 +1,35 @@
+name: DIAG mapa isoietas vs satelite (temporário)
+
+on:
+  push:
+    branches: [claude/scripts-internet-testing-nnlw4q]
+    paths: [".github/workflows/diag_mapa_real.yml", "scripts/fetch_clima_mapa.py"]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependências
+        run: pip install -q -r requirements.txt
+
+      - name: Gerar mapas (isoietas, sem fundo)
+        working-directory: scripts
+        run: |
+          mkdir -p /tmp/out_iso
+          python3 fetch_clima_mapa.py /tmp/out_iso none
+
+      - name: Despejar PNGs em base64 no log
+        run: |
+          for f in /tmp/out_iso/*.png; do
+            echo "=== BEGIN iso_$(basename "$f") ==="
+            base64 -w 120 "$f"
+            echo "=== END iso_$(basename "$f") ==="
+          done
