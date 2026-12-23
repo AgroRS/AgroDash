@@ -90,6 +90,40 @@ def fetch_mesh_precip(lats, lons, forecast_days=FORECAST_DAYS):
     return data
 
 
+DAILY_PAST_DAYS = 7      # histórico já realizado (dias antes de hoje)
+DAILY_FORECAST_DAYS = 7  # projeção (hoje + próximos dias)
+
+
+def fetch_daily_series(lat, lon, past_days=DAILY_PAST_DAYS, forecast_days=DAILY_FORECAST_DAYS):
+    """
+    Série diária de chuva (mm) num único ponto — pro gráfico de barras
+    histórico+projeção (não usa a malha, que é só pro mapa espacial).
+    Open-Meteo marca os `past_days` dias antes de hoje como observado
+    (realizado); hoje em diante é modelo/previsão (projeção).
+    """
+    params = {
+        "latitude": lat,
+        "longitude": lon,
+        "daily": "precipitation_sum",
+        "past_days": past_days,
+        "forecast_days": forecast_days,
+        "timezone": "America/Sao_Paulo",
+    }
+    url = OPEN_METEO_URL + "?" + urllib.parse.urlencode(params)
+    with urllib.request.urlopen(url, timeout=30) as resp:
+        data = json.loads(resp.read())
+    dates = data["daily"]["time"]
+    vals = data["daily"]["precipitation_sum"]
+    series = []
+    for i, (d, v) in enumerate(zip(dates, vals)):
+        series.append({
+            "date": d,
+            "mm": None if v is None else round(v, 1),
+            "realizado": i < past_days,
+        })
+    return series
+
+
 def accumulated_precip(point_data):
     vals = point_data["daily"]["precipitation_sum"]
     return sum(v for v in vals if v is not None)
@@ -259,20 +293,35 @@ def _deve_rodar_hoje():
 
 
 def update_html(html_path):
-    if not _deve_rodar_hoje():
-        print("[mapa_clima] cadência semanal (só segunda-feira UTC) — hoje não é o dia, pulando.")
-        return load_html(html_path)
-
-    out_dir = os.path.join(os.path.dirname(os.path.abspath(html_path)), MAPS_SUBDIR)
-    results = generate_maps(out_dir)
-
     html = load_html(html_path)
     meta = extract_const(html, "MAPA_CLIMA_META")
-    for praca_id, stats in results.items():
-        meta["pracas"][praca_id]["min_mm"] = stats["min_mm"]
-        meta["pracas"][praca_id]["max_mm"] = stats["max_mm"]
-    meta["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return replace_const(html, "MAPA_CLIMA_META", meta)
+    diario = extract_const(html, "MAPA_CLIMA_DIARIO")
+
+    # série diária (histórico + projeção) é leve — só JSON, não imagem —
+    # então roda toda vez (mesma cadência 3x/semana do resto do pipeline),
+    # mesmo quando o mapa (pesado) não roda nesse dia.
+    for praca in PRACAS:
+        try:
+            diario[praca["id"]] = fetch_daily_series(praca["lat"], praca["lon"])
+        except Exception as e:
+            print(f"[{praca['nome']}] série diária FALHOU (mantém a anterior): {e}")
+
+    if _deve_rodar_hoje():
+        out_dir = os.path.join(os.path.dirname(os.path.abspath(html_path)), MAPS_SUBDIR)
+        try:
+            results = generate_maps(out_dir)
+            for praca_id, stats in results.items():
+                meta["pracas"][praca_id]["min_mm"] = stats["min_mm"]
+                meta["pracas"][praca_id]["max_mm"] = stats["max_mm"]
+            meta["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except Exception as e:
+            print(f"[mapa_clima] geração dos mapas FALHOU, mantendo os PNGs antigos: {e}")
+    else:
+        print("[mapa_clima] cadência semanal do mapa (só segunda-feira UTC) — hoje não é o dia; mapa mantido, série diária atualizada normalmente.")
+
+    html = replace_const(html, "MAPA_CLIMA_META", meta)
+    html = replace_const(html, "MAPA_CLIMA_DIARIO", diario)
+    return html
 
 
 def main():

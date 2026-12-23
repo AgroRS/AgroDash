@@ -1322,6 +1322,19 @@
     <div class="updated" style="margin-top:10px;">ATUALIZADO EM <b id="mapaClimaData">—</b> · ACUMULADO PREVISTO NA MALHA: <b id="mapaClimaFaixa">—</b></div>
   </div>
 
+  <div class="chart-panel">
+    <div class="toolbar">
+      <span class="cap" style="font-family:'Menlo',monospace;font-size:11px;color:var(--foam-dim);">Chuva diária — realizado (últimos 7 dias) e projeção (próximos 7 dias)</span>
+      <div class="chart-legend">
+        <span><i style="background:#3fa7a0"></i>Realizado</span>
+        <span><i style="background:rgba(63,167,160,0.22);border:1.5px solid #3fa7a0"></i>Projeção</span>
+      </div>
+    </div>
+    <div style="height:220px;">
+      <canvas id="mapaClimaBarChart"></canvas>
+    </div>
+  </div>
+
   <div class="source-links">
     <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml" target="_blank">NOAA CPC · ENSO Diagnostic Discussion</a>
     <a href="https://iri.columbia.edu/our-expertise/climate/forecasts/enso/" target="_blank">IRI Columbia · ENSO Quick Look / Plume</a>
@@ -1809,6 +1822,7 @@ const RONI_SERIES = [{"year": 1950, "month": 1, "season": "DJF", "roni": -1.19, 
 const RONI_EPISODES = [{"type": "nino", "start": "AMJ 1982", "end": "AMJ 1983", "peak": 2.4, "peak_at": "DJF 1983"}, {"type": "nino", "start": "AMJ 1997", "end": "MAM 1998", "peak": 2.3, "peak_at": "NDJ 1997"}, {"type": "nino", "start": "FMA 2015", "end": "MAM 2016", "peak": 2.2, "peak_at": "NDJ 2015"}, {"type": "nino", "start": "AMJ 1991", "end": "JJA 1992", "peak": 2.1, "peak_at": "DJF 1992"}, {"type": "nino", "start": "MJJ 2026", "end": "SON 2026", "peak": 2.1, "peak_at": "SON 2026"}, {"type": "nino", "start": "AMJ 1965", "end": "MAM 1966", "peak": 2.0, "peak_at": "OND 1965"}, {"type": "nino", "start": "MAM 1972", "end": "FMA 1973", "peak": 2.0, "peak_at": "OND 1972"}, {"type": "nino", "start": "FMA 1957", "end": "MJJ 1958", "peak": 1.9, "peak_at": "DJF 1958"}, {"type": "nina", "start": "AMJ 1973", "end": "MJJ 1974", "peak": -1.9, "peak_at": "NDJ 1973"}, {"type": "nina", "start": "MAM 1988", "end": "AMJ 1989", "peak": -1.9, "peak_at": "OND 1988"}, {"type": "nina", "start": "JJA 2007", "end": "AMJ 2008", "peak": -1.7, "peak_at": "DJF 2008"}, {"type": "nina", "start": "JJA 1998", "end": "MJJ 2000", "peak": -1.6, "peak_at": "NDJ 1998"}, {"type": "nina", "start": "AMJ 2010", "end": "AMJ 2011", "peak": -1.6, "peak_at": "OND 2010"}, {"type": "nino", "start": "JAS 1986", "end": "NDJ 1987", "peak": 1.5, "peak_at": "DJF 1987"}, {"type": "nino", "start": "ASO 2009", "end": "FMA 2010", "peak": 1.5, "peak_at": "NDJ 2009"}, {"type": "nina", "start": "AMJ 2020", "end": "FMA 2023", "peak": -1.5, "peak_at": "OND 2020"}, {"type": "nina", "start": "JAS 1955", "end": "DJF 1956", "peak": -1.4, "peak_at": "OND 1955"}, {"type": "nino", "start": "JJA 2023", "end": "JFM 2024", "peak": 1.4, "peak_at": "OND 2023"}, {"type": "nino", "start": "JJA 1994", "end": "FMA 1995", "peak": 1.3, "peak_at": "NDJ 1994"}, {"type": "nino", "start": "JJA 2002", "end": "DJF 2003", "peak": 1.3, "peak_at": "OND 2002"}, {"type": "nina", "start": "DJF 1950", "end": "MJJ 1950", "peak": -1.2, "peak_at": "DJF 1950"}, {"type": "nino", "start": "JJA 1963", "end": "JFM 1964", "peak": 1.1, "peak_at": "OND 1963"}, {"type": "nino", "start": "SON 1968", "end": "FMA 1969", "peak": 1.1, "peak_at": "DJF 1969"}, {"type": "nina", "start": "AMJ 1975", "end": "JFM 1976", "peak": -1.1, "peak_at": "NDJ 1975"}, {"type": "nino", "start": "JJA 1976", "end": "JFM 1977", "peak": 1.1, "peak_at": "NDJ 1976"}, {"type": "nino", "start": "ASO 1977", "end": "JFM 1978", "peak": 1.1, "peak_at": "OND 1977"}, {"type": "nina", "start": "ASO 1983", "end": "JFM 1984", "peak": -1.1, "peak_at": "OND 1983"}, {"type": "nino", "start": "DJF 1993", "end": "MJJ 1993", "peak": 1.1, "peak_at": "MAM 1993"}, {"type": "nina", "start": "ASO 2017", "end": "MAM 2018", "peak": -1.1, "peak_at": "NDJ 2017"}, {"type": "nina", "start": "JAS 2024", "end": "MAM 2025", "peak": -1.1, "peak_at": "DJF 2025"}, {"type": "nino", "start": "MAM 1951", "end": "DJF 1952", "peak": 1.0, "peak_at": "ASO 1951"}, {"type": "nina", "start": "JAS 1970", "end": "MAM 1971", "peak": -1.0, "peak_at": "JFM 1971"}, {"type": "nina", "start": "JAS 1995", "end": "FMA 1996", "peak": -1.0, "peak_at": "OND 1995"}, {"type": "nina", "start": "OND 2008", "end": "FMA 2009", "peak": -1.0, "peak_at": "DJF 2009"}, {"type": "nina", "start": "ASO 2011", "end": "FMA 2012", "peak": -1.0, "peak_at": "OND 2011"}, {"type": "nina", "start": "JJA 2016", "end": "DJF 2017", "peak": -1.0, "peak_at": "SON 2016"}, {"type": "nina", "start": "JAS 2025", "end": "JFM 2026", "peak": -1.0, "peak_at": "NDJ 2025"}, {"type": "nino", "start": "JFM 1953", "end": "JFM 1954", "peak": 0.9, "peak_at": "AMJ 1953"}, {"type": "nina", "start": "SON 1984", "end": "MJJ 1985", "peak": -0.9, "peak_at": "NDJ 1984"}, {"type": "nina", "start": "OND 2005", "end": "FMA 2006", "peak": -0.9, "peak_at": "DJF 2006"}, {"type": "nino", "start": "ASO 2006", "end": "DJF 2007", "peak": 0.9, "peak_at": "OND 2006"}, {"type": "nina", "start": "SON 2000", "end": "FMA 2001", "peak": -0.8, "peak_at": "NDJ 2000"}, {"type": "nino", "start": "SON 2018", "end": "MAM 2019", "peak": 0.8, "peak_at": "OND 2018"}, {"type": "nina", "start": "AMJ 1964", "end": "OND 1964", "peak": -0.7, "peak_at": "AMJ 1964"}, {"type": "nino", "start": "JJA 2004", "end": "DJF 2005", "peak": 0.7, "peak_at": "ASO 2004"}];
 
 const MAPA_CLIMA_META = {"generated_at": null, "forecast_days": 7, "pracas": {"rio_verde_go": {"nome": "Rio Verde (GO)", "min_mm": null, "max_mm": null}, "sorriso_mt": {"nome": "Sorriso (MT)", "min_mm": null, "max_mm": null}, "cascavel_pr": {"nome": "Cascavel (PR)", "min_mm": null, "max_mm": null}, "chapadao_sul_ms": {"nome": "Chapadão do Sul (MS)", "min_mm": null, "max_mm": null}, "passo_fundo_rs": {"nome": "Passo Fundo (RS)", "min_mm": null, "max_mm": null}}};
+const MAPA_CLIMA_DIARIO = {"rio_verde_go": [], "sorriso_mt": [], "cascavel_pr": [], "chapadao_sul_ms": [], "passo_fundo_rs": []};
 
 function labelFor(d){ return d.season + " " + d.year; }
 
@@ -2075,6 +2089,64 @@ renderTable('ninaTable','nina');
     return String(d.getUTCDate()).padStart(2,'0') + '/' + MESES[d.getUTCMonth()] + '/' + d.getUTCFullYear();
   }
 
+  let barChart = null;
+  function renderBarChart(id){
+    const canvas = document.getElementById('mapaClimaBarChart');
+    if(!canvas || typeof MAPA_CLIMA_DIARIO === 'undefined') return;
+    const serie = MAPA_CLIMA_DIARIO[id] || [];
+    if(serie.length === 0) return;
+
+    const labels = serie.map(d=>{
+      const dt = new Date(d.date+'T00:00:00');
+      return String(dt.getDate()).padStart(2,'0') + '/' + String(dt.getMonth()+1).padStart(2,'0');
+    });
+    const realizado = serie.map(d=> d.realizado ? d.mm : null);
+    const projecao = serie.map(d=> d.realizado ? null : d.mm);
+
+    if(barChart) barChart.destroy();
+    barChart = new Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Realizado',
+            data: realizado,
+            backgroundColor: '#3fa7a0',
+            borderColor: '#3fa7a0',
+            borderWidth: 1,
+            borderRadius: 3,
+            maxBarThickness: 28,
+          },
+          {
+            label: 'Projeção',
+            data: projecao,
+            backgroundColor: 'rgba(63,167,160,0.22)',
+            borderColor: '#3fa7a0',
+            borderWidth: 1.5,
+            borderRadius: 3,
+            maxBarThickness: 28,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, grid: { display:false }, ticks: { color:'#9fb4bf', font:{family:'Menlo', size:10} } },
+          y: { stacked: true, beginAtZero: true,
+               title: { display:true, text:'mm', color:'#9fb4bf', font:{family:'Menlo', size:10} },
+               grid: { color:'rgba(159,180,191,0.08)' },
+               ticks: { color:'#9fb4bf' } },
+        },
+        plugins: {
+          legend: { display:false },
+          tooltip: { callbacks: { label: (ctx)=> ctx.parsed.y != null ? ctx.dataset.label+': '+ctx.parsed.y.toFixed(1)+' mm' : '' } },
+        },
+      },
+    });
+  }
+
   function selecionarPraca(id){
     img.src = 'mapas_clima/mapa_chuva_' + id + '.png';
     const meta = (typeof MAPA_CLIMA_META !== 'undefined' && MAPA_CLIMA_META.pracas) ? MAPA_CLIMA_META.pracas[id] : null;
@@ -2083,6 +2155,7 @@ renderTable('ninaTable','nina');
     } else {
       faixaEl.textContent = '—';
     }
+    renderBarChart(id);
   }
 
   btns.forEach(btn=>{
