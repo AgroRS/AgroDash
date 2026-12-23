@@ -25,11 +25,17 @@ import sys
 import urllib.parse
 import urllib.request
 
+import contextily as cx
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from scipy.interpolate import griddata
+
+# Esri World Imagery via contextily: satélite gratuito, sem chave.
+# Google Maps/Earth e Bing exigiriam chave de API paga com limite de uso —
+# Esri é o padrão livre equivalente pra esse tipo de fundo de mapa.
+SATELLITE_SOURCE = cx.providers.Esri.WorldImagery
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 
@@ -91,17 +97,34 @@ def render_map(praca, lats, lons, accum_mm, out_path):
     fig, ax = plt.subplots(figsize=(6.5, 6), dpi=150)
     top = max(float(val_arr.max()), 1.0)
     levels = np.linspace(0, top, 12)
-    cf = ax.contourf(grid_lon, grid_lat, grid_val, levels=levels, cmap="YlGnBu", extend="max")
-    ax.scatter(lon_arr, lat_arr, s=8, c="#333333", alpha=0.3)
+    cf = ax.contourf(
+        grid_lon, grid_lat, grid_val, levels=levels, cmap="YlGnBu",
+        extend="max", alpha=0.55,
+    )
+
+    # fundo de satélite (Esri World Imagery) pro produtor se localizar;
+    # crs="EPSG:4326" deixa o contextily reprojetar os tiles pra lat/lon,
+    # que é o sistema que já usamos nos eixos.
+    ax.set_xlim(lon_arr.min(), lon_arr.max())
+    ax.set_ylim(lat_arr.min(), lat_arr.max())
+    cx.add_basemap(ax, crs="EPSG:4326", source=SATELLITE_SOURCE, attribution=False)
+
+    ax.scatter(lon_arr, lat_arr, s=10, c="white", edgecolors="#333333", linewidths=0.5, alpha=0.7)
     ax.scatter(
         [praca["lon"]], [praca["lat"]],
-        s=140, marker="*", c="#e8734a", edgecolors="white", linewidths=1, zorder=5,
+        s=160, marker="*", c="#e8734a", edgecolors="white", linewidths=1.2, zorder=5,
     )
     ax.set_xlabel("Longitude")
     ax.set_ylabel("Latitude")
     ax.set_aspect("equal")
     cbar = fig.colorbar(cf, ax=ax, shrink=0.85)
     cbar.set_label("mm acumulados")
+    ax.text(
+        0.01, 0.01, "Imagem: Esri World Imagery",
+        transform=ax.transAxes, fontsize=6, color="white",
+        ha="left", va="bottom",
+        bbox=dict(facecolor="black", alpha=0.4, pad=1, linewidth=0),
+    )
     fig.tight_layout(rect=[0, 0, 1, 0.94])
     fig.suptitle(
         f"{praca['nome']} — chuva acumulada prevista (próx. {FORECAST_DAYS} dias)",
