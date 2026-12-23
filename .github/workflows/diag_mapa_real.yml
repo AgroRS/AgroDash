@@ -1,7 +1,9 @@
 name: DIAG mapa de chuva com dado real (temporário)
 
 on:
-  workflow_dispatch: {}
+  push:
+    branches: [claude/scripts-internet-testing-nnlw4q]
+    paths: [".github/workflows/diag_mapa_real.yml", "scripts/fetch_clima_mapa.py"]
 
 jobs:
   check:
