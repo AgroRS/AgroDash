@@ -1,0 +1,19 @@
+name: DIAG INMET embed headers (temporário)
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check headers for mapas.inmet.gov.br
+        run: |
+          echo "=== mapas.inmet.gov.br ==="
+          curl -sIL --max-time 20 "https://mapas.inmet.gov.br/" || echo "curl falhou"
+          echo
+          echo "=== portal.inmet.gov.br ==="
+          curl -sIL --max-time 20 "https://portal.inmet.gov.br/" || echo "curl falhou"
+          echo
+          echo "=== portal.inmet.gov.br/servicos/previsao-do-tempo ==="
+          curl -sIL --max-time 20 "https://portal.inmet.gov.br/servicos/previsao-do-tempo" || echo "curl falhou"
