@@ -55,12 +55,24 @@ MESH_N = 5        # pontos por lado (5x5 = 25 pontos por praça)
 MESH_STEP = 0.4   # graus entre pontos (~44 km)
 FORECAST_DAYS = 7  # limite de habilidade de previsão razoável
 
+# Praças onde o Rabobank tem agência — escolhidas como proxy de regiões
+# agrícolas relevantes (decisão do usuário).
 PRACAS = [
+    {"id": "balsas_ma", "nome": "Balsas (MA)", "lat": -7.5325, "lon": -46.0357},
+    {"id": "lem_ba", "nome": "LEM (BA)", "lat": -12.0950, "lon": -45.7986},
+    {"id": "palmas_to", "nome": "Palmas (TO)", "lat": -10.1689, "lon": -48.3317},
     {"id": "rio_verde_go", "nome": "Rio Verde (GO)", "lat": -17.7944, "lon": -50.9281},
     {"id": "sorriso_mt", "nome": "Sorriso (MT)", "lat": -12.5453, "lon": -55.7217},
-    {"id": "cascavel_pr", "nome": "Cascavel (PR)", "lat": -24.9555, "lon": -53.4552},
+    {"id": "lucas_rio_verde_mt", "nome": "Lucas do Rio Verde (MT)", "lat": -13.0547, "lon": -55.9114},
+    {"id": "campo_novo_parecis_mt", "nome": "Campo Novo do Parecis (MT)", "lat": -13.6750, "lon": -57.8900},
+    {"id": "rondonopolis_mt", "nome": "Rondonópolis (MT)", "lat": -16.4673, "lon": -54.6372},
     {"id": "chapadao_sul_ms", "nome": "Chapadão do Sul (MS)", "lat": -18.7917, "lon": -52.6263},
-    {"id": "passo_fundo_rs", "nome": "Passo Fundo (RS)", "lat": -28.2576, "lon": -52.4091},
+    {"id": "dourados_ms", "nome": "Dourados (MS)", "lat": -22.2211, "lon": -54.8056},
+    {"id": "aracatuba_sp", "nome": "Araçatuba (SP)", "lat": -21.2089, "lon": -50.4328},
+    {"id": "ribeirao_preto_sp", "nome": "Ribeirão Preto (SP)", "lat": -21.1775, "lon": -47.8103},
+    {"id": "uberlandia_mg", "nome": "Uberlândia (MG)", "lat": -18.9186, "lon": -48.2772},
+    {"id": "guarapuava_pr", "nome": "Guarapuava (PR)", "lat": -25.3907, "lon": -51.4625},
+    {"id": "brasilia_df", "nome": "Brasília (DF)", "lat": -15.7939, "lon": -47.8828},
 ]
 
 
