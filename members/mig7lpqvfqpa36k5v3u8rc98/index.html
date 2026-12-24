@@ -2180,25 +2180,25 @@ renderTable('ninaTable','nina');
   function renderSafraChart(id){
     const canvas = document.getElementById('mapaClimaSafraChart');
     if(!canvas || typeof MAPA_CLIMA_SAFRA === 'undefined') return;
-    const mesesSafra = (MAPA_CLIMA_SAFRA.pracas && MAPA_CLIMA_SAFRA.pracas[id]) || {};
+    const semanasSafra = (MAPA_CLIMA_SAFRA.pracas && MAPA_CLIMA_SAFRA.pracas[id]) || {};
     const climatologia = (typeof MAPA_CLIMA_CLIMATOLOGIA !== 'undefined' && MAPA_CLIMA_CLIMATOLOGIA[id]) || null;
-    const chaves = Object.keys(mesesSafra).sort();
+    const chaves = Object.keys(semanasSafra).sort((a,b)=> (+a)-(+b));
     if(chaves.length === 0) return;
 
     if(climatologia && climatologia.anos){
       document.getElementById('mapaClimaAnosHistorico').textContent = climatologia.anos;
     }
 
+    const inicioSafra = MAPA_CLIMA_SAFRA.inicio ? new Date(MAPA_CLIMA_SAFRA.inicio+'T00:00:00') : null;
     const labels = chaves.map(k=>{
-      const mesNum = parseInt(k.slice(5,7), 10);
-      return MESES_ABREV[mesNum-1];
+      if(!inicioSafra) return 'Sem ' + k;
+      const d = new Date(inicioSafra);
+      d.setDate(d.getDate() + (parseInt(k,10)-1)*7);
+      return String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0');
     });
-    const realizado = chaves.map(k=> mesesSafra[k].realizado_mm);
-    const projecao = chaves.map(k=> mesesSafra[k].projecao_mm > 0 ? mesesSafra[k].projecao_mm : null);
-    const historico = chaves.map(k=>{
-      const mesNum = parseInt(k.slice(5,7), 10);
-      return climatologia && climatologia.por_mes ? climatologia.por_mes[String(mesNum)] : null;
-    });
+    const realizado = chaves.map(k=> semanasSafra[k].realizado_mm);
+    const projecao = chaves.map(k=> semanasSafra[k].projecao_mm > 0 ? semanasSafra[k].projecao_mm : null);
+    const historico = chaves.map(k=> climatologia && climatologia.por_semana ? climatologia.por_semana[k] : null);
 
     if(safraChart) safraChart.destroy();
     safraChart = new Chart(canvas.getContext('2d'), {
@@ -2206,18 +2206,18 @@ renderTable('ninaTable','nina');
       data: {
         labels,
         datasets: [
-          { label:'Realizado', data:realizado, backgroundColor:'#3fa7a0', borderColor:'#3fa7a0', borderWidth:1, borderRadius:3, stack:'atual', maxBarThickness:36 },
-          { label:'Projeção', data:projecao, backgroundColor:'rgba(63,167,160,0.22)', borderColor:'#3fa7a0', borderWidth:1.5, borderRadius:3, stack:'atual', maxBarThickness:36 },
-          { label:`Média histórica`, data:historico, backgroundColor:'rgba(224,169,56,0.55)', borderColor:'#e0a938', borderWidth:1.5, borderRadius:3, stack:'historico', maxBarThickness:36 },
+          { label:'Realizado', data:realizado, backgroundColor:'#3fa7a0', borderColor:'#3fa7a0', borderWidth:1, borderRadius:2, stack:'atual', maxBarThickness:16, categoryPercentage:0.95, barPercentage:0.95 },
+          { label:'Projeção', data:projecao, backgroundColor:'rgba(63,167,160,0.22)', borderColor:'#3fa7a0', borderWidth:1.5, borderRadius:2, stack:'atual', maxBarThickness:16, categoryPercentage:0.95, barPercentage:0.95 },
+          { label:`Média histórica`, data:historico, backgroundColor:'rgba(224,169,56,0.55)', borderColor:'#e0a938', borderWidth:1.5, borderRadius:2, stack:'historico', maxBarThickness:16, categoryPercentage:0.95, barPercentage:0.95 },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          x: { grid:{display:false}, ticks:{color:'#9fb4bf', font:{family:'Menlo', size:10}} },
+          x: { grid:{display:false}, ticks:{color:'#9fb4bf', font:{family:'Menlo', size:9.5}, maxRotation:60, minRotation:60} },
           y: { beginAtZero:true,
-               title:{display:true, text:'mm acumulados no mês', color:'#9fb4bf', font:{family:'Menlo', size:10}},
+               title:{display:true, text:'mm acumulados na semana', color:'#9fb4bf', font:{family:'Menlo', size:10}},
                grid:{color:'rgba(159,180,191,0.08)'},
                ticks:{color:'#9fb4bf'} },
         },
