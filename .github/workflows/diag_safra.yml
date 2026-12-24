@@ -1,4 +1,5 @@
 name: diag_safra
+# retry com backoff
 on:
   push:
     branches: [claude/scripts-internet-testing-nnlw4q]
