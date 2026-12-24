@@ -1,0 +1,33 @@
+name: diag_semanal
+on:
+  push:
+    branches: [claude/scripts-internet-testing-nnlw4q]
+    paths:
+      - ".github/workflows/diag_semanal.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+      - name: Testar climatologia e safra semanais (1 praça)
+        run: |
+          python3 - <<'PYEOF'
+          import sys, json
+          sys.path.insert(0, "scripts")
+          import fetch_clima_mapa as m
+
+          praca = m.PRACAS[0]  # balsas_ma
+          clima = m.compute_climatologia_semanal(praca["lat"], praca["lon"])
+          print("=== CLIMATOLOGIA SEMANAL ===")
+          print("num semanas:", len(clima["por_semana"]))
+          print(json.dumps(clima["por_semana"], indent=2))
+
+          safra = m.fetch_safra_semanal(praca["lat"], praca["lon"], m.safra_inicio())
+          print("=== SAFRA SEMANAL (vigente) ===")
+          print(json.dumps(safra, indent=2))
+          PYEOF

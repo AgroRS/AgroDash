@@ -181,55 +181,72 @@ def _fetch_archive_series(lat, lon, start_date, end_date):
     return list(zip(data["daily"]["time"], data["daily"]["precipitation_sum"]))
 
 
-def compute_climatologia_mensal(lat, lon, anos=HISTORICO_ANOS, ultimo_ano=None):
+def compute_climatologia_semanal(lat, lon, anos=HISTORICO_ANOS, ultimo_ano=None):
     """
-    Média histórica de chuva por mês-calendário (jan..dez), usando os
-    últimos `anos` anos completos. Um request só cobre o período inteiro
-    (testado: 30 anos ~210KB, ~1s).
+    Média histórica de chuva por semana-da-safra (semana 1 = 15-21/set,
+    semana 2 = 22-28/set, ...), usando os últimos `anos` anos completos.
+    Cada ano histórico usa o SEU PRÓPRIO 15/set como referência da semana 1
+    (não é semana-do-ano-calendário) — assim a safra de cada ano fica
+    alinhada, mesmo cruzando a virada do ano. Um request só cobre o
+    período inteiro (testado: 30 anos ~210KB, ~1s).
     """
     ultimo_ano = ultimo_ano or (date.today().year - 1)
     primeiro_ano = ultimo_ano - anos + 1
+    # busca de 15/set do primeiro ano até ~1 ano de safra depois do último,
+    # pra cobrir uma safra inteira (set→ago) de cada um dos `anos` anos.
     serie = _fetch_archive_series(
-        lat, lon, date(primeiro_ano, 1, 1), date(ultimo_ano, 12, 31)
+        lat, lon,
+        date(primeiro_ano, SAFRA_MES_INICIO, SAFRA_DIA_INICIO),
+        date(ultimo_ano + 1, SAFRA_MES_INICIO, SAFRA_DIA_INICIO) - timedelta(days=1),
     )
-    soma_mes_ano = {}  # {(ano, mes): total_mm}
+    soma_semana_ano = {}  # {(ano_safra, semana): total_mm}
     for d, v in serie:
         if v is None:
             continue
-        ano, mes = int(d[:4]), int(d[5:7])
-        soma_mes_ano[(ano, mes)] = soma_mes_ano.get((ano, mes), 0.0) + v
-    por_mes = {}
-    for mes in range(1, 13):
-        valores = [soma_mes_ano[(a, mes)] for a in range(primeiro_ano, ultimo_ano + 1) if (a, mes) in soma_mes_ano]
-        por_mes[str(mes)] = round(sum(valores) / len(valores), 1) if valores else None
+        dt = date.fromisoformat(d)
+        ano_safra = dt.year if (dt.month, dt.day) >= (SAFRA_MES_INICIO, SAFRA_DIA_INICIO) else dt.year - 1
+        semana = (dt - date(ano_safra, SAFRA_MES_INICIO, SAFRA_DIA_INICIO)).days // 7 + 1
+        chave = (ano_safra, semana)
+        soma_semana_ano[chave] = soma_semana_ano.get(chave, 0.0) + v
+    anos_safra = range(primeiro_ano, ultimo_ano + 1)
+    max_semana = max((s for (_, s) in soma_semana_ano), default=0)
+    por_semana = {}
+    for semana in range(1, max_semana + 1):
+        valores = [soma_semana_ano[(a, semana)] for a in anos_safra if (a, semana) in soma_semana_ano]
+        por_semana[str(semana)] = round(sum(valores) / len(valores), 1) if valores else None
     return {
         "anos": anos,
         "periodo": f"{primeiro_ano}-{ultimo_ano}",
         "calculado_em": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "por_mes": por_mes,
+        "por_semana": por_semana,
     }
 
 
-def _bucket_por_mes(serie_datas_valores, realizado):
-    """serie_datas_valores: lista de (data_iso, mm). Retorna {'AAAA-MM': mm_somado}."""
+def _semana_da_safra(d, inicio):
+    """`d` e `inicio` são `date`. Semana 1 = inicio..inicio+6d."""
+    return (d - inicio).days // 7 + 1
+
+
+def _bucket_por_semana(serie_datas_valores, inicio):
+    """serie_datas_valores: lista de (data_iso, mm). Retorna {semana_num: mm_somado}."""
     buckets = {}
     for d, v in serie_datas_valores:
         if v is None:
             continue
-        chave = d[:7]  # "AAAA-MM"
-        buckets[chave] = buckets.get(chave, 0.0) + v
+        semana = _semana_da_safra(date.fromisoformat(d), inicio)
+        buckets[semana] = buckets.get(semana, 0.0) + v
     return {k: round(v, 1) for k, v in buckets.items()}
 
 
-def fetch_safra_mensal(lat, lon, inicio):
+def fetch_safra_semanal(lat, lon, inicio):
     """
-    Acumulado mensal da safra vigente: realizado (archive API, inicio→hoje)
+    Acumulado semanal da safra vigente: realizado (archive API, inicio→hoje)
     + projeção (forecast API, próximos 7 dias, sem contar hoje de novo).
-    Retorna {'AAAA-MM': {'realizado_mm':.., 'projecao_mm':..}}.
+    Retorna {semana_num (str): {'realizado_mm':.., 'projecao_mm':..}}.
     """
     hoje = date.today()
     realizado_serie = _fetch_archive_series(lat, lon, inicio, hoje)
-    realizado_por_mes = _bucket_por_mes(realizado_serie, realizado=True)
+    realizado_por_semana = _bucket_por_semana(realizado_serie, inicio)
 
     params = {
         "latitude": lat,
@@ -243,15 +260,15 @@ def fetch_safra_mensal(lat, lon, inicio):
     with urllib.request.urlopen(url, timeout=30) as resp:
         fdata = json.loads(resp.read())
     futuro = list(zip(fdata["daily"]["time"], fdata["daily"]["precipitation_sum"]))[1:]
-    projecao_por_mes = _bucket_por_mes(futuro, realizado=False)
+    projecao_por_semana = _bucket_por_semana(futuro, inicio)
 
-    meses = sorted(set(realizado_por_mes) | set(projecao_por_mes))
+    semanas = sorted(set(realizado_por_semana) | set(projecao_por_semana))
     return {
-        m: {
-            "realizado_mm": realizado_por_mes.get(m, 0.0),
-            "projecao_mm": projecao_por_mes.get(m, 0.0),
+        str(s): {
+            "realizado_mm": realizado_por_semana.get(s, 0.0),
+            "projecao_mm": projecao_por_semana.get(s, 0.0),
         }
-        for m in meses
+        for s in semanas
     }
 
 
@@ -467,7 +484,7 @@ def update_html(html_path):
         if _climatologia_esta_velha(climatologia.get(praca["id"])):
             try:
                 climatologia[praca["id"]] = _com_retry(
-                    lambda p=praca: compute_climatologia_mensal(p["lat"], p["lon"]), tentativas=4, espera_base=10
+                    lambda p=praca: compute_climatologia_semanal(p["lat"], p["lon"]), tentativas=4, espera_base=10
                 )
                 print(f"[{praca['nome']}] climatologia de {HISTORICO_ANOS} anos (re)calculada")
             except Exception as e:
@@ -477,7 +494,7 @@ def update_html(html_path):
         # acumulado da safra vigente (realizado + projeção) — leve, roda toda vez
         try:
             safra["pracas"][praca["id"]] = _com_retry(
-                lambda p=praca: fetch_safra_mensal(p["lat"], p["lon"], inicio_safra), tentativas=4, espera_base=10
+                lambda p=praca: fetch_safra_semanal(p["lat"], p["lon"], inicio_safra), tentativas=4, espera_base=10
             )
         except Exception as e:
             print(f"[{praca['nome']}] acumulado da safra FALHOU (mantém o anterior): {e}")
