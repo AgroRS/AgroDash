@@ -38,6 +38,6 @@ jobs:
         run: |
           git config user.name "dashagro-bot"
           git config user.email "actions@github.com"
-          git add members/mig7lpqvfqpa36k5v3u8rc98/index.html
+          git add members/mig7lpqvfqpa36k5v3u8rc98/index.html members/mig7lpqvfqpa36k5v3u8rc98/mapas_clima
           git diff --staged --quiet && echo "Nada mudou, nada para commitar." || git commit -m "Atualização automática de dados — $(date -u +'%Y-%m-%d %H:%M UTC')"
           git push

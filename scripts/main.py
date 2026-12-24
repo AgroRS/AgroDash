@@ -14,6 +14,7 @@ import sys
 import traceback
 
 import fetch_clima
+import fetch_clima_mapa
 import fetch_hedge_funds
 import fetch_oferta_demanda
 import fetch_prices
@@ -41,6 +42,11 @@ def main():
     results["clima"] = run_step(
         "clima (NOAA)",
         lambda p: fetch_clima.save_html(p, fetch_clima.update_html(p)),
+        path,
+    )
+    results["mapa_clima"] = run_step(
+        "mapa_clima (Open-Meteo · mapas regionais de chuva)",
+        lambda p: fetch_clima_mapa.save_html(p, fetch_clima_mapa.update_html(p)),
         path,
     )
     results["hedge_funds"] = run_step(
