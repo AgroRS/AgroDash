@@ -20,6 +20,7 @@ de ~7-10 dias — por isso o acumulado é sobre os próximos 7 dias, não 15.
 Uso:
     python scripts/fetch_clima_mapa.py [dir_de_saida]
 """
+import calendar
 import json
 import math
 import os
@@ -27,7 +28,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import contextily as cx
 import numpy as np
@@ -50,6 +51,7 @@ SMOOTH_SIGMA = 6     # desvio padrão do suavizador gaussiano, em "pixels" da ma
 SATELLITE_SOURCE = cx.providers.Esri.WorldImagery
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+ARCHIVE_API_URL = "https://archive-api.open-meteo.com/v1/archive"  # ERA5, grátis, sem chave, desde 1940
 
 MESH_N = 5        # pontos por lado (5x5 = 25 pontos por praça)
 MESH_STEP = 0.4   # graus entre pontos (~44 km)
@@ -139,6 +141,118 @@ def fetch_daily_series(lat, lon, past_days=DAILY_PAST_DAYS, forecast_days=DAILY_
 def accumulated_precip(point_data):
     vals = point_data["daily"]["precipitation_sum"]
     return sum(v for v in vals if v is not None)
+
+
+# ---- comparação com a safra: acumulado mensal vs. média histórica ----
+#
+# A API de previsão (api.open-meteo.com) só cobre uns 92 dias de passado
+# (past_days), insuficiente pra cobrir a safra inteira (set→mai, 7-8
+# meses). Pra isso usamos a Historical Weather API do Open-Meteo
+# (archive-api.open-meteo.com, reanálise ERA5 + blend com modelo recente
+# pros últimos dias — testamos e não tem atraso perceptível até "hoje").
+
+HISTORICO_ANOS = 30               # janela da "normal climatológica" (padrão OMM)
+HISTORICO_RECALCULO_DIAS = 300    # não recalcula os 30 anos a toda rodada; só ~1x/ano
+SAFRA_MES_INICIO = 9              # safra começa em 15/set
+SAFRA_DIA_INICIO = 15
+
+
+def safra_inicio(hoje=None):
+    """Data de início da safra vigente (15/set mais recente, hoje incluso)."""
+    hoje = hoje or date.today()
+    candidato = date(hoje.year, SAFRA_MES_INICIO, SAFRA_DIA_INICIO)
+    if hoje >= candidato:
+        return candidato
+    return date(hoje.year - 1, SAFRA_MES_INICIO, SAFRA_DIA_INICIO)
+
+
+def _fetch_archive_series(lat, lon, start_date, end_date):
+    params = {
+        "latitude": lat,
+        "longitude": lon,
+        "daily": "precipitation_sum",
+        "start_date": start_date.isoformat(),
+        "end_date": end_date.isoformat(),
+        "timezone": "America/Sao_Paulo",
+    }
+    url = ARCHIVE_API_URL + "?" + urllib.parse.urlencode(params)
+    with urllib.request.urlopen(url, timeout=60) as resp:
+        data = json.loads(resp.read())
+    return list(zip(data["daily"]["time"], data["daily"]["precipitation_sum"]))
+
+
+def compute_climatologia_mensal(lat, lon, anos=HISTORICO_ANOS, ultimo_ano=None):
+    """
+    Média histórica de chuva por mês-calendário (jan..dez), usando os
+    últimos `anos` anos completos. Um request só cobre o período inteiro
+    (testado: 30 anos ~210KB, ~1s).
+    """
+    ultimo_ano = ultimo_ano or (date.today().year - 1)
+    primeiro_ano = ultimo_ano - anos + 1
+    serie = _fetch_archive_series(
+        lat, lon, date(primeiro_ano, 1, 1), date(ultimo_ano, 12, 31)
+    )
+    soma_mes_ano = {}  # {(ano, mes): total_mm}
+    for d, v in serie:
+        if v is None:
+            continue
+        ano, mes = int(d[:4]), int(d[5:7])
+        soma_mes_ano[(ano, mes)] = soma_mes_ano.get((ano, mes), 0.0) + v
+    por_mes = {}
+    for mes in range(1, 13):
+        valores = [soma_mes_ano[(a, mes)] for a in range(primeiro_ano, ultimo_ano + 1) if (a, mes) in soma_mes_ano]
+        por_mes[str(mes)] = round(sum(valores) / len(valores), 1) if valores else None
+    return {
+        "anos": anos,
+        "periodo": f"{primeiro_ano}-{ultimo_ano}",
+        "calculado_em": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "por_mes": por_mes,
+    }
+
+
+def _bucket_por_mes(serie_datas_valores, realizado):
+    """serie_datas_valores: lista de (data_iso, mm). Retorna {'AAAA-MM': mm_somado}."""
+    buckets = {}
+    for d, v in serie_datas_valores:
+        if v is None:
+            continue
+        chave = d[:7]  # "AAAA-MM"
+        buckets[chave] = buckets.get(chave, 0.0) + v
+    return {k: round(v, 1) for k, v in buckets.items()}
+
+
+def fetch_safra_mensal(lat, lon, inicio):
+    """
+    Acumulado mensal da safra vigente: realizado (archive API, inicio→hoje)
+    + projeção (forecast API, próximos 7 dias, sem contar hoje de novo).
+    Retorna {'AAAA-MM': {'realizado_mm':.., 'projecao_mm':..}}.
+    """
+    hoje = date.today()
+    realizado_serie = _fetch_archive_series(lat, lon, inicio, hoje)
+    realizado_por_mes = _bucket_por_mes(realizado_serie, realizado=True)
+
+    params = {
+        "latitude": lat,
+        "longitude": lon,
+        "daily": "precipitation_sum",
+        "past_days": 0,
+        "forecast_days": 8,  # hoje + 7; descarta índice 0 (hoje já contado acima)
+        "timezone": "America/Sao_Paulo",
+    }
+    url = OPEN_METEO_URL + "?" + urllib.parse.urlencode(params)
+    with urllib.request.urlopen(url, timeout=30) as resp:
+        fdata = json.loads(resp.read())
+    futuro = list(zip(fdata["daily"]["time"], fdata["daily"]["precipitation_sum"]))[1:]
+    projecao_por_mes = _bucket_por_mes(futuro, realizado=False)
+
+    meses = sorted(set(realizado_por_mes) | set(projecao_por_mes))
+    return {
+        m: {
+            "realizado_mm": realizado_por_mes.get(m, 0.0),
+            "projecao_mm": projecao_por_mes.get(m, 0.0),
+        }
+        for m in meses
+    }
 
 
 def nice_levels(top, target_n=6):
@@ -304,10 +418,25 @@ def _deve_rodar_hoje():
     return datetime.now(timezone.utc).weekday() == WEEKLY_WEEKDAY
 
 
+def _climatologia_esta_velha(entrada):
+    if entrada is None:
+        return True
+    try:
+        calc_em = datetime.strptime(entrada["calculado_em"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except (KeyError, ValueError):
+        return True
+    return (datetime.now(timezone.utc) - calc_em).days >= HISTORICO_RECALCULO_DIAS
+
+
 def update_html(html_path):
     html = load_html(html_path)
     meta = extract_const(html, "MAPA_CLIMA_META")
     diario = extract_const(html, "MAPA_CLIMA_DIARIO")
+    climatologia = extract_const(html, "MAPA_CLIMA_CLIMATOLOGIA")
+    safra = extract_const(html, "MAPA_CLIMA_SAFRA")
+    inicio_safra = safra_inicio()
+    safra["inicio"] = inicio_safra.isoformat()
+    safra.setdefault("pracas", {})
 
     # série diária (histórico + projeção) é leve — só JSON, não imagem —
     # então roda toda vez (mesma cadência 3x/semana do resto do pipeline),
@@ -317,6 +446,21 @@ def update_html(html_path):
             diario[praca["id"]] = fetch_daily_series(praca["lat"], praca["lon"])
         except Exception as e:
             print(f"[{praca['nome']}] série diária FALHOU (mantém a anterior): {e}")
+
+        # climatologia de 30 anos é um request caro (ainda que rápido) e não
+        # muda de uma rodada pra outra — só recalcula se faltando ou velha.
+        if _climatologia_esta_velha(climatologia.get(praca["id"])):
+            try:
+                climatologia[praca["id"]] = compute_climatologia_mensal(praca["lat"], praca["lon"])
+                print(f"[{praca['nome']}] climatologia de {HISTORICO_ANOS} anos (re)calculada")
+            except Exception as e:
+                print(f"[{praca['nome']}] climatologia FALHOU (mantém a anterior, se houver): {e}")
+
+        # acumulado da safra vigente (realizado + projeção) — leve, roda toda vez
+        try:
+            safra["pracas"][praca["id"]] = fetch_safra_mensal(praca["lat"], praca["lon"], inicio_safra)
+        except Exception as e:
+            print(f"[{praca['nome']}] acumulado da safra FALHOU (mantém o anterior): {e}")
 
     if _deve_rodar_hoje():
         out_dir = os.path.join(os.path.dirname(os.path.abspath(html_path)), MAPS_SUBDIR)
@@ -333,6 +477,8 @@ def update_html(html_path):
 
     html = replace_const(html, "MAPA_CLIMA_META", meta)
     html = replace_const(html, "MAPA_CLIMA_DIARIO", diario)
+    html = replace_const(html, "MAPA_CLIMA_CLIMATOLOGIA", climatologia)
+    html = replace_const(html, "MAPA_CLIMA_SAFRA", safra)
     return html
 
 
