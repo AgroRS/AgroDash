@@ -428,6 +428,19 @@ def _climatologia_esta_velha(entrada):
     return (datetime.now(timezone.utc) - calc_em).days >= HISTORICO_RECALCULO_DIAS
 
 
+def _com_retry(fn, tentativas=3, espera_base=5):
+    """Repete `fn()` em caso de falha transitória (rate limit, timeout de rede)."""
+    ultimo_erro = None
+    for tentativa in range(1, tentativas + 1):
+        try:
+            return fn()
+        except Exception as e:
+            ultimo_erro = e
+            if tentativa < tentativas:
+                time.sleep(espera_base * tentativa)
+    raise ultimo_erro
+
+
 def update_html(html_path):
     html = load_html(html_path)
     meta = extract_const(html, "MAPA_CLIMA_META")
@@ -443,22 +456,29 @@ def update_html(html_path):
     # mesmo quando o mapa (pesado) não roda nesse dia.
     for praca in PRACAS:
         try:
-            diario[praca["id"]] = fetch_daily_series(praca["lat"], praca["lon"])
+            diario[praca["id"]] = _com_retry(lambda p=praca: fetch_daily_series(p["lat"], p["lon"]))
         except Exception as e:
             print(f"[{praca['nome']}] série diária FALHOU (mantém a anterior): {e}")
 
-        # climatologia de 30 anos é um request caro (ainda que rápido) e não
-        # muda de uma rodada pra outra — só recalcula se faltando ou velha.
+        # climatologia de 30 anos é um request pesado e não muda de uma
+        # rodada pra outra — só recalcula se faltando ou velha. Com 15
+        # praças em sequência, dá pra bater rate limit do Open-Meteo —
+        # por isso o retry com backoff e uma pausa curta entre praças.
         if _climatologia_esta_velha(climatologia.get(praca["id"])):
             try:
-                climatologia[praca["id"]] = compute_climatologia_mensal(praca["lat"], praca["lon"])
+                climatologia[praca["id"]] = _com_retry(
+                    lambda p=praca: compute_climatologia_mensal(p["lat"], p["lon"]), tentativas=4, espera_base=10
+                )
                 print(f"[{praca['nome']}] climatologia de {HISTORICO_ANOS} anos (re)calculada")
             except Exception as e:
                 print(f"[{praca['nome']}] climatologia FALHOU (mantém a anterior, se houver): {e}")
+            time.sleep(3)
 
         # acumulado da safra vigente (realizado + projeção) — leve, roda toda vez
         try:
-            safra["pracas"][praca["id"]] = fetch_safra_mensal(praca["lat"], praca["lon"], inicio_safra)
+            safra["pracas"][praca["id"]] = _com_retry(
+                lambda p=praca: fetch_safra_mensal(p["lat"], p["lon"], inicio_safra), tentativas=4, espera_base=10
+            )
         except Exception as e:
             print(f"[{praca['nome']}] acumulado da safra FALHOU (mantém o anterior): {e}")
 
