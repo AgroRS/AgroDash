@@ -18,17 +18,13 @@ jobs:
         run: |
           mkdir -p /tmp/testsite
           cp members/mig7lpqvfqpa36k5v3u8rc98/index.html /tmp/testsite/index.html
-      - name: Rodar update_html (força workflow_dispatch pra ignorar cadência)
-        env:
-          GITHUB_EVENT_NAME: workflow_dispatch
+      - name: Rodar update_html (monkeypatch pra ignorar cadência semanal no teste)
         run: |
-          cd scripts
           python3 - <<'PYEOF'
-          import os
-          os.chdir("..")
           import sys
           sys.path.insert(0, "scripts")
           import fetch_clima_mapa as m
+          m._deve_rodar_hoje = lambda: True  # força rodar o mapa mesmo não sendo segunda
           html = m.update_html("/tmp/testsite/index.html")
           m.save_html("/tmp/testsite/index.html", html)
           print("OK")
