@@ -1,0 +1,57 @@
+name: diag_15_pracas
+on:
+  push:
+    branches: [claude/scripts-internet-testing-nnlw4q]
+    paths:
+      - ".github/workflows/diag_15_pracas.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+      - name: Copiar index.html real pra um dir de teste
+        run: |
+          mkdir -p /tmp/testsite
+          cp members/mig7lpqvfqpa36k5v3u8rc98/index.html /tmp/testsite/index.html
+      - name: Rodar update_html (força workflow_dispatch pra ignorar cadência)
+        env:
+          GITHUB_EVENT_NAME: workflow_dispatch
+        run: |
+          cd scripts
+          python3 - <<'PYEOF'
+          import os
+          os.chdir("..")
+          import sys
+          sys.path.insert(0, "scripts")
+          import fetch_clima_mapa as m
+          html = m.update_html("/tmp/testsite/index.html")
+          m.save_html("/tmp/testsite/index.html", html)
+          print("OK")
+          PYEOF
+      - name: Listar PNGs gerados
+        run: ls -la /tmp/testsite/mapas_clima/ && du -sh /tmp/testsite/mapas_clima/
+      - name: Conferir const MAPA_CLIMA_META
+        run: |
+          python3 -c "
+          import re, json
+          html = open('/tmp/testsite/index.html').read()
+          i = html.index('const MAPA_CLIMA_META = ') + len('const MAPA_CLIMA_META = ')
+          depth = 0
+          j = i
+          while True:
+              if html[j] == '{': depth += 1
+              elif html[j] == '}':
+                  depth -= 1
+                  if depth == 0:
+                      j += 1
+                      break
+              j += 1
+          meta = json.loads(html[i:j])
+          for pid, v in meta['pracas'].items():
+              print(pid, v)
+          "
