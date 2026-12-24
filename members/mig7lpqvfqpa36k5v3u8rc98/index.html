@@ -1346,6 +1346,20 @@
     </div>
   </div>
 
+  <div class="chart-panel">
+    <div class="toolbar">
+      <span class="cap" style="font-family:'Menlo',monospace;font-size:11px;color:var(--foam-dim);">Acumulado da safra (desde 15/set) vs. média histórica</span>
+      <div class="chart-legend">
+        <span><i style="background:#3fa7a0"></i>Realizado</span>
+        <span><i style="background:rgba(63,167,160,0.22);border:1.5px solid #3fa7a0"></i>Projeção</span>
+        <span><i style="background:rgba(224,169,56,0.55);border:1.5px solid #e0a938"></i>Média histórica (<b id="mapaClimaAnosHistorico">30</b> anos)</span>
+      </div>
+    </div>
+    <div style="height:240px;">
+      <canvas id="mapaClimaSafraChart"></canvas>
+    </div>
+  </div>
+
   <div class="source-links">
     <a href="https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml" target="_blank">NOAA CPC · ENSO Diagnostic Discussion</a>
     <a href="https://iri.columbia.edu/our-expertise/climate/forecasts/enso/" target="_blank">IRI Columbia · ENSO Quick Look / Plume</a>
@@ -2160,6 +2174,61 @@ renderTable('ninaTable','nina');
     });
   }
 
+  const MESES_ABREV = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+
+  let safraChart = null;
+  function renderSafraChart(id){
+    const canvas = document.getElementById('mapaClimaSafraChart');
+    if(!canvas || typeof MAPA_CLIMA_SAFRA === 'undefined') return;
+    const mesesSafra = (MAPA_CLIMA_SAFRA.pracas && MAPA_CLIMA_SAFRA.pracas[id]) || {};
+    const climatologia = (typeof MAPA_CLIMA_CLIMATOLOGIA !== 'undefined' && MAPA_CLIMA_CLIMATOLOGIA[id]) || null;
+    const chaves = Object.keys(mesesSafra).sort();
+    if(chaves.length === 0) return;
+
+    if(climatologia && climatologia.anos){
+      document.getElementById('mapaClimaAnosHistorico').textContent = climatologia.anos;
+    }
+
+    const labels = chaves.map(k=>{
+      const mesNum = parseInt(k.slice(5,7), 10);
+      return MESES_ABREV[mesNum-1];
+    });
+    const realizado = chaves.map(k=> mesesSafra[k].realizado_mm);
+    const projecao = chaves.map(k=> mesesSafra[k].projecao_mm > 0 ? mesesSafra[k].projecao_mm : null);
+    const historico = chaves.map(k=>{
+      const mesNum = parseInt(k.slice(5,7), 10);
+      return climatologia && climatologia.por_mes ? climatologia.por_mes[String(mesNum)] : null;
+    });
+
+    if(safraChart) safraChart.destroy();
+    safraChart = new Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label:'Realizado', data:realizado, backgroundColor:'#3fa7a0', borderColor:'#3fa7a0', borderWidth:1, borderRadius:3, stack:'atual', maxBarThickness:36 },
+          { label:'Projeção', data:projecao, backgroundColor:'rgba(63,167,160,0.22)', borderColor:'#3fa7a0', borderWidth:1.5, borderRadius:3, stack:'atual', maxBarThickness:36 },
+          { label:`Média histórica`, data:historico, backgroundColor:'rgba(224,169,56,0.55)', borderColor:'#e0a938', borderWidth:1.5, borderRadius:3, stack:'historico', maxBarThickness:36 },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { grid:{display:false}, ticks:{color:'#9fb4bf', font:{family:'Menlo', size:10}} },
+          y: { beginAtZero:true,
+               title:{display:true, text:'mm acumulados no mês', color:'#9fb4bf', font:{family:'Menlo', size:10}},
+               grid:{color:'rgba(159,180,191,0.08)'},
+               ticks:{color:'#9fb4bf'} },
+        },
+        plugins: {
+          legend: { display:false },
+          tooltip: { callbacks: { label:(ctx)=> ctx.parsed.y != null ? ctx.dataset.label+': '+ctx.parsed.y.toFixed(1)+' mm' : '' } },
+        },
+      },
+    });
+  }
+
   function selecionarPraca(id){
     img.src = 'mapas_clima/mapa_chuva_' + id + '.png';
     const meta = (typeof MAPA_CLIMA_META !== 'undefined' && MAPA_CLIMA_META.pracas) ? MAPA_CLIMA_META.pracas[id] : null;
@@ -2168,6 +2237,7 @@ renderTable('ninaTable','nina');
     } else {
       faixaEl.textContent = '—';
     }
+    renderSafraChart(id);
     renderBarChart(id);
   }
 
