@@ -1835,14 +1835,13 @@
   <p class="section-sub" id="b5_sub_intro"></p>
   <div class="status-strip" id="b5_statusStrip"></div>
 
-  <h2 class="section-title"><b>Preço em reais</b>: está alto ou baixo?</h2>
-  <p class="section-sub">Bolsa convertida pelo dólar de cada semana, sem prêmio, frete e impostos e sem descontar a inflação. A linha tracejada é a média do período.</p>
+  <h2 class="section-title"><b>Preço em reais</b> (conversão)</h2>
+  <p class="section-sub">Referência: preço da bolsa convertido pelo dólar de cada semana, sem prêmio, frete e impostos. Não é o preço da sua praça.</p>
   <div class="crop-tabs" id="b5_reaisTabs">
     <span class="crop-tab active" data-crop="soja" onclick="switchReais_b5('soja')">Soja</span>
     <span class="crop-tab" data-crop="milho" onclick="switchReais_b5('milho')">Milho</span>
     <span class="crop-tab" data-crop="algodao" onclick="switchReais_b5('algodao')">Algodão</span>
   </div>
-  <div class="status-strip" id="b5_reaisCards"></div>
   <div class="table-panel"><div style="position:relative;height:340px;"><canvas id="b5_chart_reais"></canvas></div></div>
 
   <h2 class="section-title"><b>CBOT Soja</b> — preço semanal (US$/bushel)</h2>
@@ -3178,47 +3177,18 @@ function switchReais_b5(key){
   const c = REAIS[key];
   document.querySelectorAll('#b5_reaisTabs .crop-tab').forEach(t=>t.classList.toggle('active', t.dataset.crop===key));
   const pts = DATA.series.map(s => ({ date:s.date, v: s[c.serie]!=null && s.usdbrl!=null ? s[c.serie]*c.fator*s.usdbrl : null }));
-  const ok = pts.filter(p=>p.v!==null), hoje = ok[ok.length-1];
-  const media = ok.reduce((a,p)=>a+p.v,0)/ok.length;
-  const min = ok.reduce((a,p)=>p.v<a.v?p:a), max = ok.reduce((a,p)=>p.v>a.v?p:a);
-  const abaixo = Math.round(ok.filter(p=>p.v<hoje.v).length/ok.length*100);
-  const dif = (hoje.v/media-1)*100, ano = ok[0].date.slice(0,4);
-  const frase = abaixo>=50 ? `Mais alto que em ${abaixo}% das semanas desde ${ano}` : `Mais baixo que em ${100-abaixo}% das semanas desde ${ano}`;
-  const contraMedia = Math.abs(dif)<1 ? 'Hoje está perto da média' : `Hoje está ${nf(Math.abs(dif),0)}% ${dif>0?'acima':'abaixo'}`;
-  document.getElementById('b5_reaisCards').innerHTML = `
-    <div class="stat-card">
-      <div class="cap2">${c.nome} hoje, por ${c.un}</div>
-      <div class="v2">R$ ${nf(hoje.v,0)}</div>
-      <div class="delta">${frase}</div>
-    </div>
-    <div class="stat-card">
-      <div class="cap2">Média desde ${ano}</div>
-      <div class="v2">R$ ${nf(media,0)}</div>
-      <div class="delta">${contraMedia}</div>
-    </div>
-    <div class="stat-card">
-      <div class="cap2">Mais baixo desde ${ano}</div>
-      <div class="v2">R$ ${nf(min.v,0)}</div>
-      <div class="delta">${dataCurta(min.date)}</div>
-    </div>
-    <div class="stat-card">
-      <div class="cap2">Mais alto desde ${ano}</div>
-      <div class="v2">R$ ${nf(max.v,0)}</div>
-      <div class="delta">${dataCurta(max.date)}</div>
-    </div>`;
   if(reaisChart) reaisChart.destroy();
   reaisChart = new Chart(document.getElementById('b5_chart_reais'), {
     type:'line',
     data:{ labels: pts.map(p=>mesAno(p.date)), datasets:[
       { label:`${c.nome}, R$ por ${c.un}`, data:pts.map(p=>p.v), borderColor:c.cor, backgroundColor:c.cor+'33', fill:true,
         pointRadius:(x)=> x.dataIndex===pts.length-1 ? 3 : 0, pointBackgroundColor:c.cor, borderWidth:1.6, tension:0.3, cubicInterpolationMode:'monotone' },
-      { label:'Média do período', data:pts.map(()=>media), borderColor:'#9fb4bf', borderDash:[5,4], borderWidth:1.2, pointRadius:0, fill:false },
     ]},
     options:{ responsive:true, maintainAspectRatio:false, interaction:{ mode:'index', intersect:false },
       plugins:{
-        legend:{ position:'bottom', labels:{ color:'#9fb4bf', font:{size:11}, boxWidth:12, padding:12 } },
+        legend:{ display:false },
         tooltip:{ backgroundColor:'#0f2a3d', borderColor:'#1e4560', borderWidth:1, titleColor:'#e8f1f3', bodyColor:'#9fb4bf', padding:9,
-          callbacks:{ label:(x)=> (x.datasetIndex ? 'Média' : c.nome)+': R$ '+nf(x.raw,0) } } },
+          callbacks:{ label:(x)=> c.nome+': R$ '+nf(x.raw,0)+' por '+c.un } } },
       scales:{
         x:{ ticks:{ color:'#9fb4bf', font:{size:11}, maxTicksLimit:18 }, grid:{ display:false } },
         y:{ ticks:{ color:'#9fb4bf', font:{size:11} }, grid:{ color:'rgba(30,69,96,0.3)' },
