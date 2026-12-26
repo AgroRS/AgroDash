@@ -2928,8 +2928,16 @@ function renderStatusCards(key){
     </div>
     <div class="stat-card">
       <div class="cap2">Faixa histórica (mín · máx)</div>
-      <div class="v2" style="font-size:15px;">${fmtNum(d.min)}<br>${fmtNum(d.max)}</div>
-      <div class="delta">${minDateFmt} · ${maxDateFmt}</div>
+      <div style="display:flex;gap:20px;">
+        <div>
+          <div class="v2" style="font-size:15px;">${fmtNum(d.min)}</div>
+          <div class="delta">${minDateFmt}</div>
+        </div>
+        <div>
+          <div class="v2" style="font-size:15px;">${fmtNum(d.max)}</div>
+          <div class="delta">${maxDateFmt}</div>
+        </div>
+      </div>
     </div>
   `;
 }
