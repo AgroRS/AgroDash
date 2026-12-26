@@ -1835,6 +1835,16 @@
   <p class="section-sub" id="b5_sub_intro"></p>
   <div class="status-strip" id="b5_statusStrip"></div>
 
+  <h2 class="section-title"><b>Preço em reais</b>: está alto ou baixo?</h2>
+  <p class="section-sub">Bolsa convertida pelo dólar de cada semana, sem prêmio, frete e impostos e sem descontar a inflação. A linha tracejada é a média do período.</p>
+  <div class="crop-tabs" id="b5_reaisTabs">
+    <span class="crop-tab active" data-crop="soja" onclick="switchReais_b5('soja')">Soja</span>
+    <span class="crop-tab" data-crop="milho" onclick="switchReais_b5('milho')">Milho</span>
+    <span class="crop-tab" data-crop="algodao" onclick="switchReais_b5('algodao')">Algodão</span>
+  </div>
+  <div class="status-strip" id="b5_reaisCards"></div>
+  <div class="table-panel"><div style="position:relative;height:340px;"><canvas id="b5_chart_reais"></canvas></div></div>
+
   <h2 class="section-title"><b>CBOT Soja</b> — preço semanal (US$/bushel)</h2>
   <p class="section-sub">Contrato futuro de referência (front month), fechamento semanal.</p>
   <div class="table-panel"><div style="position:relative;height:340px;"><canvas id="b5_chart_soja"></canvas></div></div>
@@ -3157,12 +3167,71 @@ document.getElementById('b5_updatedDate').textContent = dataCurta(DATA.cbot_soja
 document.getElementById('b5_sub_intro').innerHTML =
   `Preços de fechamento semanal dos contratos futuros CBOT (soja e milho), ICE (algodão e petróleo Brent) e da taxa de câmbio USD/BRL — ${DATA.series.length} pontos, jan/21 a ${dataCurta(DATA.cbot_soja.current_date)}. O valor em reais é a bolsa convertida pelo dólar, sem prêmio, frete e impostos: <b>não é o preço da sua praça</b>.`;
 
+// mesmas conversões de generate_resumo.py: saca de 60 kg, arroba de 15 kg
+const REAIS = {
+  soja:    { serie:'cbot_soja',  fator:60/27.2155,           nome:'Soja',    un:'saca',           cor:'#4caf6d' },
+  milho:   { serie:'cbot_milho', fator:60/25.4012,           nome:'Milho',   un:'saca',           cor:'#e0a938' },
+  algodao: { serie:'cotton',     fator:15/0.45359237/100,    nome:'Algodão', un:'arroba (pluma)', cor:'#5b9bd5' },
+};
+let reaisChart = null;
+function switchReais_b5(key){
+  const c = REAIS[key];
+  document.querySelectorAll('#b5_reaisTabs .crop-tab').forEach(t=>t.classList.toggle('active', t.dataset.crop===key));
+  const pts = DATA.series.map(s => ({ date:s.date, v: s[c.serie]!=null && s.usdbrl!=null ? s[c.serie]*c.fator*s.usdbrl : null }));
+  const ok = pts.filter(p=>p.v!==null), hoje = ok[ok.length-1];
+  const media = ok.reduce((a,p)=>a+p.v,0)/ok.length;
+  const min = ok.reduce((a,p)=>p.v<a.v?p:a), max = ok.reduce((a,p)=>p.v>a.v?p:a);
+  const abaixo = Math.round(ok.filter(p=>p.v<hoje.v).length/ok.length*100);
+  const dif = (hoje.v/media-1)*100, ano = ok[0].date.slice(0,4);
+  const frase = abaixo>=50 ? `Mais alto que em ${abaixo}% das semanas desde ${ano}` : `Mais baixo que em ${100-abaixo}% das semanas desde ${ano}`;
+  const contraMedia = Math.abs(dif)<1 ? 'Hoje está perto da média' : `Hoje está ${nf(Math.abs(dif),0)}% ${dif>0?'acima':'abaixo'}`;
+  document.getElementById('b5_reaisCards').innerHTML = `
+    <div class="stat-card">
+      <div class="cap2">${c.nome} hoje, por ${c.un}</div>
+      <div class="v2">R$ ${nf(hoje.v,0)}</div>
+      <div class="delta">${frase}</div>
+    </div>
+    <div class="stat-card">
+      <div class="cap2">Média desde ${ano}</div>
+      <div class="v2">R$ ${nf(media,0)}</div>
+      <div class="delta">${contraMedia}</div>
+    </div>
+    <div class="stat-card">
+      <div class="cap2">Mais baixo desde ${ano}</div>
+      <div class="v2">R$ ${nf(min.v,0)}</div>
+      <div class="delta">${dataCurta(min.date)}</div>
+    </div>
+    <div class="stat-card">
+      <div class="cap2">Mais alto desde ${ano}</div>
+      <div class="v2">R$ ${nf(max.v,0)}</div>
+      <div class="delta">${dataCurta(max.date)}</div>
+    </div>`;
+  if(reaisChart) reaisChart.destroy();
+  reaisChart = new Chart(document.getElementById('b5_chart_reais'), {
+    type:'line',
+    data:{ labels: pts.map(p=>mesAno(p.date)), datasets:[
+      { label:`${c.nome}, R$ por ${c.un}`, data:pts.map(p=>p.v), borderColor:c.cor, backgroundColor:c.cor+'33', fill:true,
+        pointRadius:(x)=> x.dataIndex===pts.length-1 ? 3 : 0, pointBackgroundColor:c.cor, borderWidth:1.6, tension:0.3, cubicInterpolationMode:'monotone' },
+      { label:'Média do período', data:pts.map(()=>media), borderColor:'#9fb4bf', borderDash:[5,4], borderWidth:1.2, pointRadius:0, fill:false },
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{ position:'bottom', labels:{ color:'#9fb4bf', font:{size:11}, boxWidth:12, padding:12 } },
+        tooltip:{ backgroundColor:'#0f2a3d', borderColor:'#1e4560', borderWidth:1, titleColor:'#e8f1f3', bodyColor:'#9fb4bf', padding:9,
+          callbacks:{ label:(x)=> (x.datasetIndex ? 'Média' : c.nome)+': R$ '+nf(x.raw,0) } } },
+      scales:{
+        x:{ ticks:{ color:'#9fb4bf', font:{size:11}, maxTicksLimit:18 }, grid:{ display:false } },
+        y:{ ticks:{ color:'#9fb4bf', font:{size:11} }, grid:{ color:'rgba(30,69,96,0.3)' },
+          title:{ display:true, text:'R$ por '+c.un, color:'#9fb4bf', font:{size:11} } } } },
+  });
+}
+window.switchReais_b5 = switchReais_b5;
+
 function renderStatusCards(){
   const s = DATA.cbot_soja, m = DATA.cbot_milho, fx = DATA.usdbrl, r = DATA.ratio, ct = DATA.cotton, br = DATA.brent;
   const el = document.getElementById('b5_statusStrip');
-  // mesmas conversões de generate_resumo.py: saca de 60 kg, arroba de 15 kg
-  const sacaSoja = s.current * 60/27.2155 * fx.current, sacaMilho = m.current * 60/25.4012 * fx.current;
-  const arroba = ct.current/100 * 15/0.45359237 * fx.current;
+  const sacaSoja = s.current * REAIS.soja.fator * fx.current, sacaMilho = m.current * REAIS.milho.fator * fx.current;
+  const arroba = ct.current * REAIS.algodao.fator * fx.current;
   const reais = (v, un) => `<div class="em-reais">≈ R$ ${fmtNum(v,0)} por ${un}</div>`;
   const dirS = s.change>=0?'up':'down', dirM = m.change>=0?'up':'down', dirFx = fx.change>=0?'up':'down', dirCt = ct.change>=0?'up':'down', dirBr = br.change>=0?'up':'down';
   el.innerHTML = `
@@ -3295,6 +3364,7 @@ function makeCorrChart(canvasId, badgeId, seriesA, labelA, unitA, colorA, series
 }
 
 renderStatusCards();
+switchReais_b5('soja');
 makeChart('b5_chart_soja', DATA.series.map(s=>s.cbot_soja), '#4caf6d', 'CBOT Soja', ' US$/bu');
 makeChart('b5_chart_milho', DATA.series.map(s=>s.cbot_milho), '#e0a938', 'CBOT Milho', ' US$/bu');
 makeChart('b5_chart_usdbrl', DATA.series.map(s=>s.usdbrl), '#5b9bd5', 'USD/BRL', '');
