@@ -1009,6 +1009,7 @@
   .read-panel b{color:var(--foam);font-weight:700;}
 
   /* cards ocupam a linha toda, com 3, 4, 5 ou 6 itens */
+  .impact-grid{grid-template-columns:repeat(auto-fit,minmax(280px,1fr));}
   .status-strip{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;}
   #b5_statusStrip{grid-template-columns:repeat(3,1fr);}
   .min-max{display:flex;gap:20px;}
@@ -1445,17 +1446,9 @@
       <div class="flag">Brasil</div>
       <h3>Sul chuvoso, Norte/Nordeste mais seco</h3>
       <ul>
-        <li><b>RS, SC, PR e norte da Argentina</b> tendem a ficar mais chuvosos — geralmente favorável à soja no Sul, mas com risco de excesso hídrico na colheita.</li>
+        <li><b>RS, SC e PR</b> tendem a ficar mais chuvosos — geralmente favorável à soja no Sul, mas com risco de excesso hídrico na colheita.</li>
         <li><b>MA, PI, TO, BA (Matopiba)</b> tendem a um início de chuvas mais irregular/tardio, elevando o risco de "veranico" na semeadura.</li>
         <li>MT/GO costumam ter sinal menos definido — atenção à distribuição das chuvas na 2ª safra de milho.</li>
-      </ul>
-    </div>
-    <div class="impact-card">
-      <div class="flag">Argentina</div>
-      <h3>Viés mais úmido</h3>
-      <ul>
-        <li>Zona núcleo (Buenos Aires, Córdoba, Santa Fé) tende a ter umidade de solo mais favorável para soja/milho.</li>
-        <li>Risco de excesso de chuva/atraso de colheita em eventos de El Niño forte, como o atual.</li>
       </ul>
     </div>
     <div class="impact-card">
@@ -1659,7 +1652,7 @@
   <h2 class="section-title"><b>Balanço</b> mundial de soja</h2>
   <p class="section-sub">Milhões de toneladas, exceto onde indicado. Coluna verde = mês mais recente da safra corrente. Borda tracejada separa a safra corrente das safras fechadas.</p>
 
-  <div class="scroll-hint">← deslize para o lado para ver todas as safras →</div>
+  <div class="scroll-hint">← deslize para ver as safras anteriores</div>
   <div class="table-panel">
     <table class="balance" id="b3_table_soja"></table>
   </div>
@@ -1690,7 +1683,7 @@
   <h2 class="section-title"><b>Balanço</b> mundial de milho</h2>
   <p class="section-sub">Milhões de toneladas, exceto onde indicado. Coluna verde = mês mais recente da safra corrente. Borda tracejada separa a safra corrente das safras fechadas.</p>
 
-  <div class="scroll-hint">← deslize para o lado para ver todas as safras →</div>
+  <div class="scroll-hint">← deslize para ver as safras anteriores</div>
   <div class="table-panel">
     <table class="balance" id="b3_table_milho"></table>
   </div>
@@ -1721,7 +1714,7 @@
   <h2 class="section-title"><b>Balanço</b> mundial de algodão</h2>
   <p class="section-sub">Milhões de toneladas, exceto onde indicado. Coluna verde = mês mais recente da safra corrente. Borda tracejada separa a safra corrente das safras fechadas.</p>
 
-  <div class="scroll-hint">← deslize para o lado para ver todas as safras →</div>
+  <div class="scroll-hint">← deslize para ver as safras anteriores</div>
   <div class="table-panel">
     <table class="balance" id="b3_table_algodao"></table>
   </div>
@@ -2741,7 +2734,7 @@ function switchCrop_b3(key){
   document.querySelectorAll('#page-b3 .crop-tab').forEach(t=>t.classList.toggle('active', t.dataset.crop===key));
   document.querySelectorAll('#page-b3 .crop-section').forEach(s=>{ s.style.display = (s.dataset.crop===key) ? 'block' : 'none'; });
 }
-window.switchCrop_b3 = switchCrop_b3;
+window.switchCrop_b3 = (key) => { switchCrop_b3(key); mostraSafraAtual(); };
 
 function fmt1(v){ return v===undefined || v===null ? '<span class="napprox">n/d</span>' : nf(v,1); }
 function lastClosed(data){ return data.years[data.years.length-1]; }
@@ -3285,6 +3278,11 @@ makeCorrChart('b5_chartCottonBrent', 'b5_corrBadge_cottonBrent',
 </script>
 
 <script>
+// em tela estreita a tabela abre na safra atual (à direita), não na mais antiga
+function mostraSafraAtual(){
+  document.querySelectorAll('#page-b3 .table-panel').forEach(function(tp){ tp.scrollLeft = tp.scrollWidth; });
+}
+
 function showPage(tag){
   document.querySelectorAll('.dashagro-page').forEach(function(p){
     p.style.display = (p.id === 'page-'+tag) ? 'block' : 'none';
@@ -3305,6 +3303,7 @@ function showPage(tag){
       tp.style.overflowX = 'auto';
     });
   }
+  mostraSafraAtual();
   window.dispatchEvent(new Event('resize'));
 }
 </script>
