@@ -204,10 +204,6 @@ def mais_esticado(data1):
     return max(data1, key=lambda n: abs(data1[n]["percentile"] - 50))
 
 
-def lado(obj):
-    return "comprada" if obj["current"] >= 0 else "vendida"
-
-
 # ---- cards de prévia: Bloco 2 · Condições de lavoura ----
 
 def _bra_stat_card(c):
@@ -427,17 +423,16 @@ def oferta_preview(html):
 
 # ---- cards de prévia: Bloco 4 · Hedge Funds ----
 
-def _position_label(net, pct):
-    side = "comprados" if net >= 0 else "vendidos"
-    if pct >= 85:
-        return f"{side}, perto do teto histórico", "warn"
-    if pct <= 15:
-        return f"{side}, perto do piso histórico", "warn"
-    if pct >= 60:
-        return f"{side}, acima do nível típico", ""
-    if pct <= 40:
-        return f"{side}, abaixo do nível típico", ""
-    return f"{side}, perto do nível típico", ""
+def frase_frequencia(obj):
+    """Percentil em linguagem simples: 'Mais comprados que em 70% das semanas desde 2016'.
+
+    O percentil conta as semanas com posição menor ou igual à de hoje; para quem está
+    vendido, o que interessa é o complemento (semanas em que estavam menos vendidos)."""
+    pct = round(obj["percentile"])
+    comprado = obj["current"] >= 0
+    mais = pct >= 50 if comprado else pct < 50
+    return (f"{'Mais' if mais else 'Menos'} {'comprados' if comprado else 'vendidos'} que em "
+            f"{pct if pct >= 50 else 100 - pct}% das semanas desde {obj['series'][0]['date'][:4]}")
 
 
 def hedge_preview(html):
@@ -446,49 +441,35 @@ def hedge_preview(html):
     h3_new = f"<h3>Fundos (CFTC, {_fmt_iso_date(d1['soja']['current_date'])})</h3>"
 
     cards = []
-    sides = {}
     for name in ("soja", "milho", "algodao"):
         obj = d1[name]
         net, pct = obj["current"], obj["percentile"]
-        sides[name] = lado(obj)
-        extremo, cls = _position_label(net, pct)
-        cls_attr = f" {cls}" if cls else ""
+        # entre os 15% de semanas mais altas ou mais baixas da série: destaca em amarelo
+        cls_attr = " warn" if pct >= 85 or pct <= 15 else ""
+        direcao = "alta" if net >= 0 else "queda"
         cards.append(
             '      <div class="stat-card">\n'
-            f'        <div class="cap2">{disp[name]} · Posição líquida</div>\n'
+            f'        <div class="cap2">{disp[name]} · Fundos apostam na {direcao}</div>\n'
             f'        <div class="v2">{fmt(net / 1000, 1).replace("-", "−")}<small>mil contratos</small></div>\n'
-            f'        <div class="delta{cls_attr}">Percentil {round(pct)} · {extremo}</div>\n'
+            f'        <div class="delta{cls_attr}">{frase_frequencia(obj)}</div>\n'
             '      </div>'
         )
 
     extremo_name = mais_esticado(d1)
     cards.append(
         '      <div class="stat-card">\n'
-        '        <div class="cap2">Leitura conjunta</div>\n'
-        f'        <div class="v2" style="font-size:16px;">{disp[extremo_name]} é o extremo</div>\n'
-        f'        <div class="delta">Fundos mais "esticados" {"na" if extremo_name == "soja" else "no"} '
-        f'{disp[extremo_name].lower()} que nas outras duas culturas</div>\n'
+        '        <div class="cap2">Destaque</div>\n'
+        f'        <div class="v2" style="font-size:18px;">{disp[extremo_name]}</div>\n'
+        '        <div class="delta">É onde os fundos estão mais longe do normal</div>\n'
         '      </div>'
     )
 
     strip_html = '<div class="status-strip">\n' + "\n".join(cards) + "\n    </div>"
 
-    all_same = len(set(sides.values())) == 1
-    if all_same:
-        lado_txt = f"As três culturas em <b>posição líquida {sides['soja']}</b> (fundos apostando em {'alta' if sides['soja'] == 'comprada' else 'baixa'})"
-    else:
-        compradas = [disp[n].lower() for n, s in sides.items() if s == "comprada"]
-        vendidas = [disp[n].lower() for n, s in sides.items() if s == "vendida"]
-        bits = []
-        if compradas:
-            bits.append(f"{join_pt(compradas)} em posição líquida <b>comprada</b>")
-        if vendidas:
-            bits.append(f"{join_pt(vendidas)} em posição líquida <b>vendida</b>")
-        lado_txt = " e ".join(bits)
-    lado_txt = lado_txt[0].upper() + lado_txt[1:]
     note_html = (
-        f'<p class="crop-note">{lado_txt}. {"A" if extremo_name == "soja" else "O"} <b>{disp[extremo_name].lower()}</b> tem a posição '
-        f"mais distante do normal, frente à própria série de {len(d1[extremo_name]['series']) // 52} anos.</p>"
+        '<p class="crop-note"><b>Por que importa:</b> quando os fundos estão muito vendidos, uma notícia de alta pode '
+        "fazer o preço subir rápido, porque eles precisam recomprar. Muito comprados, vale o contrário. "
+        "É uma tendência, não uma previsão.</p>"
     )
 
     return h3_new, strip_html, note_html
@@ -496,7 +477,13 @@ def hedge_preview(html):
 
 # ---- cards de prévia: Bloco 5 · Contratos & Câmbio ----
 
-def _price_card(label, unit, obj, prefix="", casas=2, limiar=0.005):
+# bushel de soja = 27,2155 kg; de milho = 25,4012 kg; saca = 60 kg; arroba = 15 kg; libra = 0,45359237 kg
+BU_POR_SACA_SOJA = 60 / 27.2155
+BU_POR_SACA_MILHO = 60 / 25.4012
+LB_POR_ARROBA = 15 / 0.45359237
+
+
+def _price_card(label, unit, obj, prefix="", casas=2, limiar=0.005, em_reais=""):
     cur, change = obj["current"], obj["change"]
     if abs(change) < limiar:
         delta_txt = "Estável vs. semana anterior"
@@ -512,6 +499,7 @@ def _price_card(label, unit, obj, prefix="", casas=2, limiar=0.005):
         '      <div class="stat-card">\n'
         f'        <div class="cap2">{label}</div>\n'
         f'        <div class="v2">{prefix}{fmt(cur, casas)}<small>{unit}</small></div>\n'
+        f'        <div class="em-reais">≈ {em_reais}</div>\n'
         f'        <div class="delta{cls_attr}">{delta_txt}</div>\n'
         '      </div>'
     )
@@ -521,9 +509,13 @@ def cambio_preview(html):
     d2 = extract_const(html, "DATA", occurrence=2)
     h3_new = f"<h3>Preços e câmbio ({_fmt_iso_date(d2['cbot_soja']['current_date'])})</h3>"
 
-    soja_card = _price_card("CBOT Soja", "/bu", d2["cbot_soja"], prefix="$")
-    milho_card = _price_card("CBOT Milho", "/bu", d2["cbot_milho"], prefix="$")
-    cotton_card = _price_card("ICE Algodão", "¢/lb", d2["cotton"], limiar=0.05)
+    usd = d2["usdbrl"]["current"]
+    soja_card = _price_card("CBOT Soja", "/bu", d2["cbot_soja"], prefix="$",
+                            em_reais=f"R$ {fmt(d2['cbot_soja']['current'] * BU_POR_SACA_SOJA * usd, 0)} por saca")
+    milho_card = _price_card("CBOT Milho", "/bu", d2["cbot_milho"], prefix="$",
+                             em_reais=f"R$ {fmt(d2['cbot_milho']['current'] * BU_POR_SACA_MILHO * usd, 0)} por saca")
+    cotton_card = _price_card("ICE Algodão", "¢/lb", d2["cotton"], limiar=0.05,
+                              em_reais=f"R$ {fmt(d2['cotton']['current'] / 100 * LB_POR_ARROBA * usd, 0)} por arroba (pluma)")
 
     usdbrl = d2["usdbrl"]
     diffpct = (usdbrl["current"] - usdbrl["avg"]) / usdbrl["avg"] * 100 if usdbrl["avg"] else 0
@@ -578,7 +570,8 @@ def cambio_preview(html):
     cotton_dir = "subiu" if cotton_change > 0 else ("caiu" if cotton_change < 0 else "ficou estável")
     note_html = (
         f'<p class="crop-note">{grain_txt}, enquanto o <b>algodão {cotton_dir}</b> — câmbio em '
-        f'R$ {fmt(usdbrl["current"], 2)} por dólar.</p>'
+        f'R$ {fmt(usdbrl["current"], 2)} por dólar. O valor em reais é a bolsa convertida pelo dólar, '
+        'sem prêmio, frete e impostos: <b>não é o preço da sua praça</b>.</p>'
     )
 
     return h3_new, strip_html, note_html
