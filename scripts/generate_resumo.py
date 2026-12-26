@@ -134,9 +134,9 @@ def classify_roni(v):
     elif av >= 1.5:
         nivel = "forte"
     elif av >= 1.0:
-        nivel = "moderado"
+        nivel = "moderado" if v >= 0 else "moderada"
     else:
-        nivel = "fraco"
+        nivel = "fraco" if v >= 0 else "fraca"
     return f"{kind} {nivel}"
 
 
@@ -630,7 +630,7 @@ def frase_precos(html):
         ch = d2[serie]["change"]
         plural_sing = ("subiram", "subiu") if ch > 0 else (("caíram", "caiu") if ch < 0 else ("ficaram estáveis", "ficou estável"))
         verbos.setdefault(plural_sing, []).append(CROP_DISPLAY[nome])
-    precos = ", ".join(f"{join_pt(g)} {pl if len(g) > 1 else sg}" for (pl, sg), g in verbos.items())
+    precos = join_pt([f"{join_pt(g)} {pl if len(g) > 1 else sg}" for (pl, sg), g in verbos.items()])
 
     usd = d2["usdbrl"]
     dif = (usd["current"] - usd["avg"]) / usd["avg"] * 100

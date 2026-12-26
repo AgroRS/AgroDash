@@ -336,10 +336,10 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
     # MAP_SIDE_IN de lado, mais as margens mínimas que cada rótulo precisa.
     MAP_SIDE_IN = 5.3
     LEFT_IN, RIGHT_IN, BOTTOM_IN = 0.52, 0.22, 0.38       # rótulos de lat/lon
-    TITLE_IN, CBAR_LABEL_IN, CBAR_IN, CBAR_TICKS_IN, CBAR_GAP_IN = 0.2, 0.13, 0.15, 0.16, 0.09
+    TITLE_IN, CBAR_IN, CBAR_TICKS_IN, CBAR_GAP_IN = 0.36, 0.15, 0.16, 0.06
     DPI = 150
 
-    top_chrome_in = TITLE_IN + CBAR_LABEL_IN + CBAR_IN + CBAR_TICKS_IN + CBAR_GAP_IN
+    top_chrome_in = TITLE_IN + CBAR_IN + CBAR_TICKS_IN + CBAR_GAP_IN
     fig_w_in = LEFT_IN + MAP_SIDE_IN + RIGHT_IN
     fig_h_in = top_chrome_in + MAP_SIDE_IN + BOTTOM_IN
     fig = plt.figure(figsize=(fig_w_in, fig_h_in), dpi=DPI, facecolor=COR_FUNDO)
@@ -407,7 +407,6 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
     cbar.ax.xaxis.set_major_formatter(lambda v, _: f"{v:g}".replace(".", ","))
     cbar.ax.tick_params(labelsize=8, colors=COR_TEXTO_FRACO)
     cbar.outline.set_edgecolor(COR_TEXTO_FRACO)
-    cax.set_title("mm acumulados", fontsize=8, pad=3, color=COR_TEXTO)
     if background == "satellite":
         ax.text(
             0.01, 0.01, "Imagem: Esri World Imagery",
@@ -416,7 +415,7 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
             bbox=dict(facecolor="black", alpha=0.4, pad=1, linewidth=0),
         )
     fig.suptitle(
-        f"{praca['nome']} — chuva acumulada prevista (próx. {FORECAST_DAYS} dias)",
+        f"{praca['nome']} — chuva prevista em {FORECAST_DAYS} dias (mm)",
         fontsize=11, color=COR_TEXTO, x=(map_left + map_right) / 2, y=1 - (TITLE_IN * 0.35) / fig_h_in,
     )
     fig.savefig(out_path, facecolor=COR_FUNDO)
