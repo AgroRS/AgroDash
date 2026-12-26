@@ -514,7 +514,7 @@ def cambio_preview(html):
     milho_card = _price_card("CBOT Milho", "/bu", d2["cbot_milho"], prefix="$",
                              em_reais=f"R$ {fmt(d2['cbot_milho']['current'] * BU_POR_SACA_MILHO * usd, 0)} por saca")
     cotton_card = _price_card("ICE Algodão", "¢/lb", d2["cotton"], limiar=0.05,
-                              em_reais=f"R$ {fmt(d2['cotton']['current'] / 100 * LB_POR_ARROBA * usd, 0)} por arroba")
+                              em_reais=f"R$ {fmt(d2['cotton']['current'] / 100 * LB_POR_ARROBA * usd, 0)} por arroba (pluma)")
 
     usdbrl = d2["usdbrl"]
     diffpct = (usdbrl["current"] - usdbrl["avg"]) / usdbrl["avg"] * 100 if usdbrl["avg"] else 0
