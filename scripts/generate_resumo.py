@@ -26,6 +26,7 @@ baixável — mesmo problema já identificado e descartado pra Argentina/BCR
 import re
 import sys
 from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from inject_utils import load_html, save_html, extract_const
@@ -43,8 +44,14 @@ MESES_ABREV_MIN = {
 CROP_DISPLAY = {"soja": "soja", "milho": "milho", "algodao": "algodão"}
 
 
+# até esta distância (p.p.) o ritmo de campo conta como "dentro da média"
+LIMIAR_MEDIA_PTS = 3
+
+
 def fmt(x, casas=1):
-    return f"{x:.{casas}f}".replace(".", ",")
+    """Decimal com vírgula; arredonda 0,045 pra 0,05, como as páginas de detalhe."""
+    q = Decimal(repr(float(x))).quantize(Decimal(1).scaleb(-casas), rounding=ROUND_HALF_UP)
+    return str(q).replace(".", ",")
 
 
 def fmt_mt(x):
@@ -53,6 +60,20 @@ def fmt_mt(x):
     casas = 0 if abs(x) >= 1000 else 1
     s = f"{x:,.{casas}f}"
     return s.replace(",", "§").replace(".", ",").replace("§", ".")
+
+
+def join_pt(items):
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " e " + items[-1]
+
+
+def anos_de_serie(data2):
+    return max(1, round(len(data2["series"]) / 52))
+
+
+def balanco_status(w):
+    """Compara produção e consumo do ano; até 0,5% de diferença é equilíbrio."""
+    pct = (w["prod"] - w["cons"]) / w["cons"] * 100
+    return "equilibrado" if abs(pct) < 0.5 else ("déficit" if pct < 0 else "superávit")
 
 
 def _fmt_ddmm_label(label):
@@ -133,9 +154,11 @@ def roni_paragraph_bits(html):
     cur = real[-1]
     prev = real[-2] if len(real) > 1 else None
     if prev is not None and abs(cur["roni"] - prev["roni"]) >= 0.1:
-        trend = "intensificando" if cur["roni"] > prev["roni"] else "perdendo força"
+        trend = "acima" if cur["roni"] > prev["roni"] else "abaixo"
     else:
         trend = "estável"
+    if prev is not None:
+        trend = (f"{trend} do" if trend != "estável" else "estável frente ao") + f" trimestre anterior ({fmt(prev['roni'], 2)}°C)"
     return cur, classify_roni(cur["roni"]), trend
 
 
@@ -189,79 +212,53 @@ def harvest_sentence(html):
         clause = f"<b>{crop} ({stage.lower()})</b> está em {fmt(p['value'])}%"
         if p["avg"] is not None:
             diff = p["value"] - p["avg"]
-            if diff <= -5:
-                clause += f", {fmt(abs(diff))} p.p. atrás da média histórica pra mesma semana"
-            elif diff >= 5:
-                clause += f", {fmt(diff)} p.p. à frente da média histórica pra mesma semana"
+            if abs(diff) < LIMIAR_MEDIA_PTS:
+                clause += f", em linha com a média {p['avg_span']} para a mesma semana"
             else:
-                clause += ", em linha com a média histórica pra mesma semana"
+                clause += (f", {fmt(abs(diff))} p.p. {'à frente' if diff > 0 else 'atrás'} da média "
+                           f"{p['avg_span']} para a mesma semana")
         clauses.append(clause)
     return f"No Brasil, {'; '.join(clauses)}."
 
 
+def mais_esticado(data1):
+    """Cultura com a posição mais distante do meio da própria série histórica."""
+    return max(data1, key=lambda n: abs(data1[n]["percentile"] - 50))
+
+
+def lado(obj):
+    return "comprada" if obj["current"] >= 0 else "vendida"
+
+
 def world_balance_paragraph(html):
     crops = extract_const(html, "CROPS")
-    status = {}
-    cur2 = None
+    grupos = {}
     for name, c in crops.items():
-        cur2 = c["cur2"]
-        w = c["world"][cur2]
-        diff = w["prod"] - w["cons"]
-        pct = diff / w["cons"] * 100 if w["cons"] else 0
-        if abs(pct) < 0.5:
-            s = "equilibrado"
-        elif diff < 0:
-            s = "déficit"
-        else:
-            s = "superávit"
-        status[name] = s
-
-    deficit = [CROP_DISPLAY[n] for n, s in status.items() if s == "déficit"]
-    equilibrado = [CROP_DISPLAY[n] for n, s in status.items() if s == "equilibrado"]
-    superavit = [CROP_DISPLAY[n] for n, s in status.items() if s == "superávit"]
-
-    def join_pt(items):
-        if not items:
-            return ""
-        if len(items) == 1:
-            return items[0]
-        return ", ".join(items[:-1]) + " e " + items[-1]
+        grupos.setdefault(balanco_status(c["world"][c["cur2"]]), []).append(CROP_DISPLAY[name])
 
     bits = []
-    if deficit:
-        bits.append(f"{join_pt(deficit)} fecha(m) em <b>déficit de produção vs. consumo</b> (a produção não cobre o consumo do ano)")
-    if equilibrado:
-        bits.append(f"{join_pt(equilibrado)} está(ão) em equilíbrio entre produção e consumo")
-    if superavit:
-        bits.append(f"{join_pt(superavit)} fecha(m) em <b>superávit de produção vs. consumo</b> (a produção supera o consumo do ano)")
-    balance_sentence = "; ".join(bits) + f" no ciclo {cur2}."
+    if "déficit" in grupos:
+        g = grupos["déficit"]
+        bits.append(f"{join_pt(g)} {'têm' if len(g) > 1 else 'tem'} <b>consumo acima da produção</b>")
+    if "equilibrado" in grupos:
+        g = grupos["equilibrado"]
+        bits.append(f"{join_pt(g)} {'estão' if len(g) > 1 else 'está'} em equilíbrio entre produção e consumo")
+    if "superávit" in grupos:
+        g = grupos["superávit"]
+        bits.append(f"{join_pt(g)} {'têm' if len(g) > 1 else 'tem'} <b>produção acima do consumo</b>")
+    ref = crops["soja"]
+    balance = (f"No balanço mundial da safra {ref['season']} (relatório de "
+               f"{ref['colDisplay'][ref['cur2']].lower()}), {'; '.join(bits)}.")
 
     data1 = extract_const(html, "DATA", occurrence=1)
-    pct = {}
-    for name, obj in data1.items():
-        series = [r["net"] for r in obj["series"]]
-        latest = series[-1]
-        pct[name] = sum(1 for v in series if v <= latest) / len(series) * 100
-
-    ordered = sorted(pct.items(), key=lambda kv: kv[1], reverse=True)
-    top_name, top_pct = ordered[0]
-    rest = ordered[1:]
-
-    if top_pct >= 85:
-        extra = " — perto do teto —, sinal de que o mercado já precifica boa parte desse aperto"
-    elif top_pct <= 15:
-        extra = " — perto do piso —, sinal de que o mercado já precifica boa parte dessa fraqueza"
-    else:
-        extra = ""
-
-    rest_desc = " e ".join(f"{CROP_DISPLAY[n]} ({round(p)})" for n, p in rest)
-    cftc_sentence = (
-        f"Isso é coerente com o posicionamento dos fundos: em <b>{CROP_DISPLAY[top_name]}, "
-        f"a posição líquida comprada dos especuladores está no percentil {round(top_pct)}</b> "
-        f"da série histórica desde 2016{extra}. Em {rest_desc} a posição está mais moderada."
-    )
-
-    return f"Do lado do balanço mundial, {balance_sentence} {cftc_sentence}"
+    top = mais_esticado(data1)
+    desde = data1[top]["series"][0]["date"][:4]
+    resto = join_pt([f"{CROP_DISPLAY[n]} ({lado(o)}, percentil {round(o['percentile'])})"
+                     for n, o in data1.items() if n != top])
+    funds = (f"Entre os fundos, a posição mais distante do normal é a de <b>{CROP_DISPLAY[top]}: "
+             f"líquida {lado(data1[top])}, no percentil {round(data1[top]['percentile'])}</b> da série "
+             f"desde {desde}. As demais: {resto}.")
+    return f"{balance} {funds}"
 
 
 def fx_paragraph(html):
@@ -270,22 +267,23 @@ def fx_paragraph(html):
     ratio = data2["ratio"]
 
     cur, avg = usdbrl["current"], usdbrl["avg"]
+    n_anos = anos_de_serie(data2)
     diffpct = (cur - avg) / avg * 100 if avg else 0
     if abs(diffpct) < 1:
-        fx_txt = f"segue perto da média de 5 anos (R$ {fmt(cur, 2)} vs. média de R$ {fmt(avg, 2)})"
+        fx_txt = f"segue perto da média de {n_anos} anos (R$ {fmt(cur, 2)} vs. média de R$ {fmt(avg, 2)})"
     elif diffpct > 0:
-        fx_txt = f"está {fmt(abs(diffpct), 0)}% acima da média de 5 anos (R$ {fmt(cur, 2)} vs. média de R$ {fmt(avg, 2)})"
+        fx_txt = f"está {fmt(abs(diffpct), 0)}% acima da média de {n_anos} anos (R$ {fmt(cur, 2)} vs. média de R$ {fmt(avg, 2)})"
     else:
-        fx_txt = f"está {fmt(abs(diffpct), 0)}% abaixo da média de 5 anos (R$ {fmt(cur, 2)} vs. média de R$ {fmt(avg, 2)})"
+        fx_txt = f"está {fmt(abs(diffpct), 0)}% abaixo da média de {n_anos} anos (R$ {fmt(cur, 2)} vs. média de R$ {fmt(avg, 2)})"
 
     rcur, ravg = ratio["current"], ratio["avg"]
     rdiff = rcur - ravg
     if abs(rdiff) < 0.03:
-        ratio_txt = f"está em linha com a referência histórica de {fmt(ravg, 2)}x"
+        ratio_txt = f"está em linha com a média do mesmo período ({fmt(ravg, 2)}x)"
     elif rdiff > 0:
-        ratio_txt = f"está acima da referência histórica de {fmt(ravg, 2)}x — soja relativamente mais valorizada que o normal frente ao milho"
+        ratio_txt = f"está acima da média do mesmo período ({fmt(ravg, 2)}x) — soja relativamente mais valorizada que o normal frente ao milho"
     else:
-        ratio_txt = f"está abaixo da referência histórica de {fmt(ravg, 2)}x — milho relativamente mais valorizado que o normal frente à soja"
+        ratio_txt = f"está abaixo da média do mesmo período ({fmt(ravg, 2)}x) — milho relativamente mais valorizado que o normal frente à soja"
 
     return f"No câmbio, o USD/BRL {fx_txt}, e a relação de troca soja/milho ({fmt(rcur, 2)}x) {ratio_txt}."
 
@@ -304,7 +302,7 @@ def _bra_stat_card(c):
         cls = "down" if diff < -0.05 else ("up" if diff > 0.05 else "")
     if c["avg"] is not None:
         diff2 = c["value"] - c["avg"]
-        if abs(diff2) < 3:
+        if abs(diff2) < LIMIAR_MEDIA_PTS:
             parts.append(f"dentro da média {c['avg_span']} ({fmt(c['avg'])}%)")
         else:
             direction2 = "acima" if diff2 >= 0 else "abaixo"
@@ -329,7 +327,12 @@ def _eua_latest_pair(series):
     return cur, prev
 
 
-def _eua_stat_card(crop_disp, cur, prev):
+def _eua_encerrada(season, cur):
+    d, m = map(int, cur["week"].split("/"))
+    return (datetime.now() - datetime(int(season[:4]), m, d)).days > 21
+
+
+def _eua_stat_card(crop_disp, cur, prev, season):
     delta_txt = "Sem comparação disponível"
     cls = ""
     if prev is not None:
@@ -342,6 +345,9 @@ def _eua_stat_card(crop_disp, cur, prev):
         else:
             delta_txt = f"▼ {fmt(abs(diff), 0)} pts vs. semana anterior"
             cls = "down"
+    if _eua_encerrada(season, cur):
+        delta_txt = f"Leitura final da safra {season}"
+        cls = ""
     cls_attr = f" {cls}" if cls else ""
     titulo = f"🇺🇸 {crop_disp} · Bom+Ótimo ({_fmt_ddmm_label(cur['week'])})"
     return (
@@ -360,11 +366,10 @@ def lavoura_preview(html):
     ec = extract_const(html, "EUA_CONDITION")
     us_picks = []
     for crop_disp in ("Soja", "Milho"):
-        seasons = sorted(ec[crop_disp].keys())
-        cur, prev = _eua_latest_pair(ec[crop_disp][seasons[-1]])
-        if cur is not None:
-            us_picks.append((crop_disp, cur, prev))
-    us_cards = [_eua_stat_card(disp, cur, prev) for disp, cur, prev in us_picks]
+        season = max(s for s, pts in ec[crop_disp].items() if _eua_latest_pair(pts)[0])
+        cur, prev = _eua_latest_pair(ec[crop_disp][season])
+        us_picks.append((crop_disp, cur, prev, season))
+    us_cards = [_eua_stat_card(*pick) for pick in us_picks]
 
     strip_html = (
         '<div class="status-strip">\n'
@@ -375,8 +380,9 @@ def lavoura_preview(html):
     br_sentence = harvest_sentence(html)
     if br_sentence.startswith("No Brasil, "):
         br_sentence = "🇧🇷 " + br_sentence[len("No Brasil, "):]
-    us_bits = [f"{disp} em {fmt(cur['v'], 0)}% bom+ótimo" for disp, cur, prev in us_picks]
-    us_txt = f" 🇺🇸 EUA (USDA NASS): {', '.join(us_bits)}." if us_bits else ""
+    us_bits = [f"{disp} em {fmt(cur['v'], 0)}% bom+ótimo" for disp, cur, prev, season in us_picks]
+    us_final = all(_eua_encerrada(season, cur) for _, cur, _, season in us_picks)
+    us_txt = f" 🇺🇸 EUA (USDA NASS): {', '.join(us_bits)}{' (leitura final da safra)' if us_final else ''}."
     note_html = f'<p class="crop-note">{br_sentence}{us_txt}</p>'
 
     return strip_html, note_html
@@ -384,26 +390,42 @@ def lavoura_preview(html):
 
 # ---- cards de prévia: Bloco 3 · Oferta & Demanda ----
 
-CORRELACAO_CARD_HTML = (
-    '      <div class="stat-card">\n'
-    '        <div class="cap2">Correlação preço x estoque final (negativa)</div>\n'
-    '        <div class="delta" style="font-size:13px;color:var(--foam);margin-top:2px;line-height:1.9;">\n'
-    '          Soja (EUA) — −70%<br>\n'
-    '          Milho (EUA) — −67%<br>\n'
-    '          Algodão (Índia) — −68%\n'
-    '        </div>\n'
-    '      </div>'
-)
+def _pearson(xs, ys):
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    num = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    return num / (sum((x - mx) ** 2 for x in xs) * sum((y - my) ** 2 for y in ys)) ** 0.5
+
+
+def correlacao_estoque_preco(name, crop):
+    """(país, r) — mesma regra do gráfico do Bloco 3: soja fixa nos EUA, as
+    demais no país com maior |r|."""
+    cols = [c for c in [*crop["years"], crop["cur"], crop["cur2"]] if c and crop["price"].get(c) is not None]
+    paises = ["EUA"] if name == "soja" else [p for p in crop["rowLabels"] if p != "Outros"]
+    preco = [crop["price"][c] for c in cols]
+    rs = {p: _pearson([crop["endCountry"][c][p] for c in cols], preco) for p in paises}
+    pais = max(rs, key=lambda p: abs(rs[p]))
+    return pais, rs[pais]
+
+
+def _correlacao_card(correl):
+    linhas = "<br>\n".join(f"          {d} ({pais}): {fmt(r, 2).replace('-', '−')}" for d, (pais, r) in correl.items())
+    return (
+        '      <div class="stat-card">\n'
+        '        <div class="cap2">Correlação preço x estoque final (r)</div>\n'
+        '        <div class="delta" style="font-size:13px;color:var(--foam);margin-top:2px;line-height:1.9;">\n'
+        f'{linhas}\n'
+        '        </div>\n'
+        '      </div>'
+    )
 
 
 def _crop_world_card(crop_disp, w, price_txt):
-    diff = w["prod"] - w["cons"]
-    pct_diff = diff / w["cons"] * 100 if w["cons"] else 0
-    stock_pct = w["end"] / w["cons"] * 100 if w["cons"] else 0
-    if abs(pct_diff) < 0.5:
-        delta_txt = f"Prod. = Cons. ({fmt_mt(w['cons'])} Mt) — equilibrado · {price_txt}"
+    status = balanco_status(w)
+    stock_pct = w["end"] / w["cons"] * 100
+    if status == "equilibrado":
+        delta_txt = f"Equilibrado: prod. {fmt_mt(w['prod'])} Mt ≈ cons. {fmt_mt(w['cons'])} Mt · {price_txt}"
         cls = ""
-    elif diff < 0:
+    elif status == "déficit":
         delta_txt = f"Déficit: prod. {fmt_mt(w['prod'])} Mt &lt; cons. {fmt_mt(w['cons'])} Mt · {price_txt}"
         cls = "down"
     else:
@@ -423,8 +445,8 @@ def oferta_preview(html):
     crops = extract_const(html, "CROPS")
     data2 = extract_const(html, "DATA", occurrence=2)
     disp = {"soja": "Soja", "milho": "Milho", "algodao": "Algodão"}
-    cur2 = crops["soja"]["cur2"]
-    h3_new = f"<h3>Oferta &amp; Demanda mundial ({cur2.split('-')[0]})</h3>"
+    soja = crops["soja"]
+    h3_new = f"<h3>Oferta &amp; Demanda mundial ({soja['colDisplay'][soja['cur2']]})</h3>"
 
     price_txt = {
         "soja": f"${fmt(data2['cbot_soja']['current'], 2)}/bu",
@@ -432,28 +454,20 @@ def oferta_preview(html):
         "algodao": f"{fmt(data2['cotton']['current'], 1)}¢/lb",
     }
 
+    correl = {disp[n]: correlacao_estoque_preco(n, crops[n]) for n in disp}
     status = {}
     cards = []
     for name in ("soja", "milho", "algodao"):
         w = crops[name]["world"][crops[name]["cur2"]]
         cards.append(_crop_world_card(disp[name], w, price_txt[name]))
-        diff = w["prod"] - w["cons"]
-        pct_diff = diff / w["cons"] * 100 if w["cons"] else 0
-        status[name] = "equilibrado" if abs(pct_diff) < 0.5 else ("déficit" if diff < 0 else "superávit")
+        status[name] = balanco_status(w)
 
     strip_html = (
         '<div class="status-strip">\n'
         + "\n".join(cards) + "\n"
-        + CORRELACAO_CARD_HTML + "\n"
+        + _correlacao_card(correl) + "\n"
         + "    </div>"
     )
-
-    def join_pt(items):
-        if not items:
-            return ""
-        if len(items) == 1:
-            return items[0]
-        return ", ".join(items[:-1]) + " e " + items[-1]
 
     def plural_verb(items, sing, plur):
         return plur if len(items) > 1 else sing
@@ -474,15 +488,18 @@ def oferta_preview(html):
         fem = all(GENDER.get(e, "m") == "f" for e in equilibrado)
         plural = len(equilibrado) > 1
         adj = ("equilibradas" if plural else "equilibrada") if fem else ("equilibrados" if plural else "equilibrado")
-        bits.append(f"{join_pt(equilibrado)} {v1} <b>{adj}</b> (produção = consumo)")
+        bits.append(f"{join_pt(equilibrado)} {v1} <b>{adj}</b> (produção próxima do consumo)")
     if superavit:
         v1 = plural_verb(superavit, "fecha", "fecham")
         bits.append(f"{join_pt(superavit)} {v1} em <b>superávit</b> de produção vs. consumo")
     sentence = ". ".join(b[0].upper() + b[1:] for b in bits) + "."
+    if all(r < 0 for _, r in correl.values()):
+        correl_txt = (" As correlações preço x estoque seguem <b>negativas</b> nas três culturas: quanto maior o "
+                      "estoque final, menor tende a ser o preço — e vice-versa.")
+    else:
+        correl_txt = ""
     note_html = (
-        f'<p class="crop-note">{sentence} As correlações preço x estoque seguem <b>negativas</b> nas '
-        f"três culturas: quanto maior o estoque final mais relevante pra cada uma, menor tende a ser o "
-        f"preço — e vice-versa.</p>"
+        f'<p class="crop-note">{sentence}{correl_txt}</p>'
     )
 
     return h3_new, strip_html, note_html
@@ -491,20 +508,16 @@ def oferta_preview(html):
 # ---- cards de prévia: Bloco 4 · Hedge Funds ----
 
 def _position_label(net, pct):
-    side = "comprada" if net >= 0 else "vendida"
+    side = "comprados" if net >= 0 else "vendidos"
     if pct >= 85:
-        extremo, cls = "perto do teto histórico", "warn"
-    elif pct <= 15:
-        extremo, cls = "perto do piso histórico", "warn"
-    elif pct >= 60:
-        extremo, cls = "moderadamente comprados", ""
-    elif pct <= 40:
-        extremo, cls = "moderadamente vendidos", ""
-    else:
-        extremo, cls = "próximo da média histórica", ""
-    if extremo in ("próximo da média histórica", "perto do teto histórico", "perto do piso histórico"):
-        extremo = f"{extremo} ({side})"
-    return extremo, cls
+        return f"{side}, perto do teto histórico", "warn"
+    if pct <= 15:
+        return f"{side}, perto do piso histórico", "warn"
+    if pct >= 60:
+        return f"{side}, acima do nível típico", ""
+    if pct <= 40:
+        return f"{side}, abaixo do nível típico", ""
+    return f"{side}, perto do nível típico", ""
 
 
 def hedge_preview(html):
@@ -513,24 +526,22 @@ def hedge_preview(html):
     h3_new = f"<h3>Posição de Hedge Funds (CFTC, {_fmt_iso_date(d1['soja']['current_date'])})</h3>"
 
     cards = []
-    percentiles = {}
     sides = {}
     for name in ("soja", "milho", "algodao"):
         obj = d1[name]
         net, pct = obj["current"], obj["percentile"]
-        percentiles[name] = pct
-        sides[name] = "comprada" if net >= 0 else "vendida"
+        sides[name] = lado(obj)
         extremo, cls = _position_label(net, pct)
         cls_attr = f" {cls}" if cls else ""
         cards.append(
             '      <div class="stat-card">\n'
             f'        <div class="cap2">{disp[name]} · Posição líquida</div>\n'
-            f'        <div class="v2">{fmt(abs(net) / 1000, 1)}<small>mil contratos</small></div>\n'
+            f'        <div class="v2">{fmt(net / 1000, 1).replace("-", "−")}<small>mil contratos</small></div>\n'
             f'        <div class="delta{cls_attr}">Percentil {round(pct)} · {extremo}</div>\n'
             '      </div>'
         )
 
-    extremo_name = max(percentiles, key=lambda n: abs(percentiles[n] - 50))
+    extremo_name = mais_esticado(d1)
     cards.append(
         '      <div class="stat-card">\n'
         '        <div class="cap2">Leitura conjunta</div>\n'
@@ -544,20 +555,20 @@ def hedge_preview(html):
 
     all_same = len(set(sides.values())) == 1
     if all_same:
-        lado_txt = f"Todos os três em <b>posição líquida {sides['soja']}</b> (fundos apostando em {'alta' if sides['soja'] == 'comprada' else 'baixa'})"
+        lado_txt = f"As três culturas em <b>posição líquida {sides['soja']}</b> (fundos apostando em {'alta' if sides['soja'] == 'comprada' else 'baixa'})"
     else:
         compradas = [disp[n].lower() for n, s in sides.items() if s == "comprada"]
         vendidas = [disp[n].lower() for n, s in sides.items() if s == "vendida"]
         bits = []
         if compradas:
-            bits.append(f"{', '.join(compradas)} em posição líquida <b>comprada</b>")
+            bits.append(f"{join_pt(compradas)} em posição líquida <b>comprada</b>")
         if vendidas:
-            bits.append(f"{', '.join(vendidas)} em posição líquida <b>vendida</b>")
+            bits.append(f"{join_pt(vendidas)} em posição líquida <b>vendida</b>")
         lado_txt = " e ".join(bits)
     lado_txt = lado_txt[0].upper() + lado_txt[1:]
     note_html = (
-        f'<p class="crop-note">{lado_txt}. O <b>{disp[extremo_name].lower()}</b> se destaca como o mais '
-        f"esticado historicamente frente à própria série de 10 anos.</p>"
+        f'<p class="crop-note">{lado_txt}. {"A" if extremo_name == "soja" else "O"} <b>{disp[extremo_name].lower()}</b> tem a posição '
+        f"mais distante do normal, frente à própria série de {len(d1[extremo_name]['series']) // 52} anos.</p>"
     )
 
     return h3_new, strip_html, note_html
@@ -596,7 +607,7 @@ def cambio_preview(html):
 
     usdbrl = d2["usdbrl"]
     diffpct = (usdbrl["current"] - usdbrl["avg"]) / usdbrl["avg"] * 100 if usdbrl["avg"] else 0
-    n_anos = max(1, round(len(d2["series"]) / 52))
+    n_anos = anos_de_serie(d2)
     if abs(diffpct) < 1:
         usdbrl_delta, cls_fx = f"Perto da média de {n_anos} anos (R$ {fmt(usdbrl['avg'], 2)})", ""
     elif diffpct > 0:
@@ -615,11 +626,11 @@ def cambio_preview(html):
     ratio = d2["ratio"]
     rdiff = ratio["current"] - ratio["avg"]
     if abs(rdiff) < 0.03:
-        ratio_delta, cls_r = f"Em linha com a referência histórica ({fmt(ratio['avg'], 2)}x)", ""
+        ratio_delta, cls_r = f"Em linha com a média de {n_anos} anos ({fmt(ratio['avg'], 2)}x)", ""
     elif rdiff > 0:
-        ratio_delta, cls_r = f"Acima da referência histórica (média: {fmt(ratio['avg'], 2)}x)", "up"
+        ratio_delta, cls_r = f"Acima da média de {n_anos} anos ({fmt(ratio['avg'], 2)}x)", "up"
     else:
-        ratio_delta, cls_r = f"Abaixo da referência histórica (média: {fmt(ratio['avg'], 2)}x)", "down"
+        ratio_delta, cls_r = f"Abaixo da média de {n_anos} anos ({fmt(ratio['avg'], 2)}x)", "down"
     cls_r_attr = f" {cls_r}" if cls_r else ""
     ratio_card = (
         '      <div class="stat-card">\n'
@@ -695,8 +706,8 @@ def build_paragraphs(html):
     roni_cur, roni_class, roni_trend = roni_paragraph_bits(html)
     p1 = (
         f"O pano de fundo climático segue sendo o dado mais estrutural do momento: o RONI (índice "
-        f"operacional da NOAA) marcou <b>{fmt(roni_cur['roni'])}°C</b> em {roni_cur['season']}/{roni_cur['year']}, "
-        f"caracterizando um <b>{roni_class}</b>, com o evento {roni_trend} mês a mês. "
+        f"operacional da NOAA) marcou <b>{fmt(roni_cur['roni'], 2)}°C</b> em {roni_cur['season']}/{roni_cur['year']}, "
+        f"<b>{roni_class}</b>, {roni_trend}. "
         f"{harvest_sentence(html)}"
     )
     p2 = world_balance_paragraph(html)

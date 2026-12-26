@@ -3,9 +3,8 @@ Orquestrador — roda os fetchers habilitados, em ordem, sobre o mesmo
 arquivo HTML. Cada fetcher é independente: se um falhar, os outros ainda
 devem rodar (fica registrado no log do GitHub Actions, mas não trava tudo).
 
-Roda sobre o dashboard completo (área de membros), não sobre o
-index.html da raiz — esse último é a amostra grátis (só Bloco 1) e não
-tem os marcadores `const` que os fetchers procuram.
+Roda sobre o dashboard completo (área de membros). O index.html da raiz é a
+amostra grátis (só Bloco 1), regerada no fim a partir dele.
 
 Uso:
     python scripts/main.py ../members/mig7lpqvfqpa36k5v3u8rc98/index.html
@@ -21,6 +20,7 @@ import fetch_prices
 import fetch_eua_condicoes
 import fetch_conab
 import generate_resumo
+import build_amostra
 
 
 def run_step(name, fn, path):
@@ -78,6 +78,12 @@ def main():
     results["resumo"] = run_step(
         "resumo (Leitura da semana)",
         lambda p: generate_resumo.save_html(p, generate_resumo.update_html(p)),
+        path,
+    )
+
+    results["amostra"] = run_step(
+        "amostra grátis (index.html da raiz)",
+        build_amostra.update_sample,
         path,
     )
 
