@@ -1164,8 +1164,8 @@
   </div>
 
   <footer>
-    <span>DashAgro · Resumo executivo — consolidado dos 6 blocos</span>
-    <span>Fontes: NOAA, Conab, USDA (NASS/PSD), CFTC, CBOT, planilhas do usuário</span>
+    <span>DashAgro · Resumo executivo — consolidado dos 5 blocos</span>
+    <span>Fontes: NOAA, Conab, USDA (NASS/PSD), CFTC, CBOT/ICE, Banco Central</span>
   </footer>
 
 </div>
@@ -1243,8 +1243,8 @@
     <canvas id="oniChart" height="105"></canvas>
     <div class="intensity-legend">
       <span class="lvl"><i class="sw fraco"></i>0,5 – 1,0°C · <b>Fraco</b></span>
-      <span class="lvl"><i class="sw moderado"></i>1,0 – 2,0°C · <b>Moderado</b></span>
-      <span class="lvl"><i class="sw forte"></i>acima de 2,0°C · <b>Forte</b></span>
+      <span class="lvl"><i class="sw moderado"></i>1,0 – 2,0°C · <b>Moderado a forte</b></span>
+      <span class="lvl"><i class="sw forte"></i>acima de 2,0°C · <b>Muito forte</b></span>
       <span class="lvl-note">(mesma escala espelhada para La Niña, em valores negativos)</span>
     </div>
   </div>
@@ -1267,7 +1267,7 @@
 
   <!-- ===== IMPACT ON CROPS ===== -->
   <h2 class="section-title" style="margin-top:38px;"><b>Leitura para a safra</b> — padrões históricos de El Niño</h2>
-  <p class="section-sub">Tendências climatológicas típicas associadas a eventos de El Niño (não é uma previsão determinística desta safra — combine com os mapas de anomalia do Bloco 2).</p>
+  <p class="section-sub">Tendências climatológicas típicas associadas a eventos de El Niño (não é uma previsão determinística desta safra — combine com a previsão da sua região).</p>
   <div class="impact-grid">
     <div class="impact-card">
       <div class="flag">Brasil</div>
@@ -1312,8 +1312,8 @@
       line-height:1.6;
     }
   </style>
-  <h2 class="section-title" style="margin-top:38px;"><b>Mapa regional de chuva</b> — piloto</h2>
-  <p class="section-sub">Chuva acumulada prevista pros próximos 7 dias, numa malha de pontos ao redor da praça (sem zoom livre). Fonte: Open-Meteo. Praças de referência: onde o Rabobank tem agência. Atualização semanal (o restante do bloco segue 3x/semana).</p>
+  <h2 class="section-title" style="margin-top:38px;"><b>Mapa regional de chuva</b> — próximos 7 dias</h2>
+  <p class="section-sub">Chuva acumulada prevista pros próximos 7 dias, numa malha de pontos ao redor de cada praça. Fonte: Open-Meteo. Atualização semanal (o restante do bloco segue 3x/semana).</p>
 
   <div class="chart-panel">
     <div class="toolbar">
@@ -1379,7 +1379,7 @@
   </div>
 
   <footer>
-    <span>DashAgro · Bloco 1 de 6 — próximo: Condições de lavoura (BRA/EUA)</span>
+    <span>DashAgro · Bloco 1 de 5 — próximo: Condições de lavoura (BRA/EUA)</span>
     <span>Fontes: NOAA CPC (RONI histórico), IRI/Columbia, elaboração própria</span>
   </footer>
 
@@ -1397,13 +1397,13 @@
       <span class="mark">DASHAGRO</span>
       <h1>Condições de lavoura <span>· Brasil &amp; EUA</span></h1>
     </div>
-    <div class="updated">BRA: CONAB (BOLETINS OFICIAIS) · JUL/2026<br>EUA: USDA · <b>02 AGO 2026</b></div>
+    <div class="updated">BRA: CONAB · <b id="b2_dataBra">—</b><br>EUA: USDA NASS · <b id="b2_dataEua">—</b></div>
   </div>
 
   <!-- ===================== BRASIL ===================== -->
   <div class="divider-label"><span class="country-flag">🇧🇷 Brasil · Conab</span></div>
 
-  <p class="section-sub">Evolução semanal do plantio/colheita, comparando safras. Linha em <b style="color:var(--safra-green)">verde</b> = safra mais recente disponível para cada estágio. A safra 2025/26 já está com plantio e colheita concluídos (100%) em todas as culturas acompanhadas. A safra 2026/27 já começou: plantio de Soja e Algodão em andamento desde set/nov-2026; Milho 2ª safra entra no ciclo a partir de jan/2027. Dados atualizados automaticamente a cada boletim semanal da Conab.</p>
+  <p class="section-sub">Evolução semanal do plantio/colheita, comparando safras. Linha em <b style="color:var(--safra-green)">verde</b> = safra mais recente disponível para cada estágio. Dados atualizados automaticamente a cada boletim semanal da Conab.</p>
 
   <h2 class="section-title" style="margin-top:26px;"><b>Soja</b> · plantio &amp; colheita</h2>
   <div class="mini-grid" style="grid-template-columns:1fr 1fr;">
@@ -1490,37 +1490,15 @@
   </div>
 
   <div class="note-box">
-    <b>Leitura:</b> nos gráficos de linha, curvas mais à esquerda em relação às demais indicam ritmo mais lento que safras anteriores na mesma época do ano. Compare a safra mais recente (em verde) com as safras anteriores para avaliar atraso ou adiantamento.
-    <br><br>
-    <b>Sobre a safra 2025/26:</b> atualizado com os boletins semanais oficiais "Plantio e Colheita" da Conab (46 arquivos, set/2025 a jul/2026) que você enviou — curva semanal completa, sem gaps, para Soja, Algodão e Milho 2ª safra. Plantio de Soja, Algodão e Milho 2ª safra já concluídos (100%). Colheita: Soja concluída (19/jun); Algodão em 28,4% e Milho 2ª safra em 69,1%, ambos com dado mais recente de 31/jul/2026 — mais atrasados que a média histórica em ambos os casos.
+    <b>Leitura:</b> nos gráficos de linha, curvas mais à esquerda (ou acima) das demais indicam ritmo mais adiantado que o das outras safras na mesma época do ano; mais à direita (ou abaixo), atraso. Compare a safra mais recente (em verde) com as safras anteriores para avaliar atraso ou adiantamento.
   </div>
 
   <!-- ===================== EUA ===================== -->
   <div class="divider-label" style="margin-top:52px;"><span class="country-flag">🇺🇸 EUA · USDA</span></div>
 
-  <p class="section-sub">Percentual da lavoura em condição <b style="color:var(--foam)">Boa + Ótima</b> (Good + Excellent), semanal, USDA NASS Crop Progress. O arquivo enviado cobre até a safra 2025/26; os cards abaixo trazem a leitura mais recente da safra 2026/27 (atual), obtida via USDA NASS.</p>
+  <p class="section-sub">Percentual da lavoura em condição <b style="color:var(--foam)">Boa + Ótima</b> (Good + Excellent), semanal, USDA NASS Crop Progress. Linha cheia = safra mais recente. O levantamento vai de junho a outubro; fora desse período fica a última leitura da safra.</p>
 
-  <div class="status-strip" style="grid-template-columns:repeat(3,1fr);">
-    <div class="stat-card">
-      <div class="cap2">Milho · Bom+Ótimo (02/ago/26)</div>
-      <div class="v2">61<small>%</small></div>
-      <div class="delta down">▼ 2 pts vs. semana anterior</div>
-    </div>
-    <div class="stat-card">
-      <div class="cap2">Soja · Bom+Ótimo (02/ago/26)</div>
-      <div class="v2">63<small>%</small></div>
-      <div class="delta">◆ estável vs. semana anterior</div>
-    </div>
-    <div class="stat-card">
-      <div class="cap2">Subsolo · Adequada+Excedente (~02/ago/26)</div>
-      <div class="v2">~58<small>%</small></div>
-      <div class="delta">Estimativa a partir de estados-chave (IA, OH, KS, IL)</div>
-    </div>
-  </div>
-
-  <div class="note-box">
-    <b>Nota:</b> os indicadores acima são um retrato pontual da safra 2026/27 (relatório USDA NASS de 02/ago/2026), buscado à parte por não constar no arquivo enviado — o dado de subsolo é uma estimativa aproximada a partir de relatórios estaduais, já que o agregado nacional oficial não foi localizado nesta consulta. Os gráficos abaixo usam a série histórica do seu arquivo (2020/21–2025/26, com 2003/04 como referência de ano de seca).
-  </div>
+  <div class="status-strip" id="b2_euaCards" style="grid-template-columns:repeat(3,1fr);"></div>
 
   <div class="mini-grid" style="grid-template-columns:1fr 1fr;margin-top:18px;">
     <div class="mini-chart-panel">
@@ -1550,7 +1528,7 @@
   </div>
 
   <footer>
-    <span>DashAgro · Bloco 2 de 6 — próximo: Oferta &amp; Demanda (WASDE / players internacionais)</span>
+    <span>DashAgro · Bloco 2 de 5 — próximo: Oferta &amp; Demanda (WASDE / players internacionais)</span>
     <span>Fontes: Conab, USDA NASS, elaboração própria</span>
   </footer>
 
@@ -1568,7 +1546,7 @@
       <span class="mark">DASHAGRO</span>
       <h1>Oferta &amp; Demanda <span>· Balanço Mundial</span></h1>
     </div>
-    <div class="updated">FONTE: USDA · PSD ONLINE (CUSTOM QUERY)<br>SAFRA CORRENTE: <b>2026/27</b></div>
+    <div class="updated">FONTE: USDA · PSD ONLINE E WASDE<br>SAFRA <span id="b3_safra">—</span> · RELATÓRIO DE <b id="b3_relatorio">—</b></div>
   </div>
 
   <div class="crop-tabs">
@@ -1578,7 +1556,7 @@
   </div>
 
   <div class="crop-section" data-crop="soja" style="display:block;">
-  <p class="section-sub">Balanço mundial de oferta e demanda de soja — estoques, produção, consumo e preço, últimas 7 safras fechadas (2019/20–2025/26) + safra corrente 2026/27. Fonte: USDA/PSD Online (quantidades) e USDA/NASS (preço médio da safra).</p>
+  <p class="section-sub">Balanço mundial de oferta e demanda de soja — estoques, produção, consumo e preço, 7 últimas safras fechadas + safra corrente. Fonte: USDA/PSD Online (quantidades) USDA/NASS e WASDE (preço médio da safra).</p>
 
   <div class="status-strip" id="b3_statusStrip_soja"></div>
 
@@ -1609,7 +1587,7 @@
   </div>
 
   <div class="crop-section" data-crop="milho" style="display:none;">
-  <p class="section-sub">Balanço mundial de oferta e demanda de milho — estoques, produção, consumo e preço, últimas 7 safras fechadas (2019/20–2025/26) + safra corrente 2026/27. Fonte: USDA/PSD Online (quantidades) e USDA/NASS (preço médio da safra).</p>
+  <p class="section-sub">Balanço mundial de oferta e demanda de milho — estoques, produção, consumo e preço, 7 últimas safras fechadas + safra corrente. Fonte: USDA/PSD Online (quantidades) USDA/NASS e WASDE (preço médio da safra).</p>
 
   <div class="status-strip" id="b3_statusStrip_milho"></div>
 
@@ -1640,7 +1618,7 @@
   </div>
 
   <div class="crop-section" data-crop="algodao" style="display:none;">
-  <p class="section-sub">Balanço mundial de oferta e demanda de algodão — estoques, produção, consumo e preço, últimas 7 safras fechadas (2019/20–2025/26) + safra corrente 2026/27. Fonte: USDA/PSD Online (quantidades) e USDA/NASS (preço médio da safra).</p>
+  <p class="section-sub">Balanço mundial de oferta e demanda de algodão — estoques, produção, consumo e preço, 7 últimas safras fechadas + safra corrente. Fonte: USDA/PSD Online (quantidades) USDA/NASS e WASDE (preço médio da safra).</p>
 
   <div class="status-strip" id="b3_statusStrip_algodao"></div>
 
@@ -1676,7 +1654,7 @@
   </div>
 
   <footer>
-    <span>DashAgro · Bloco 3 de 6 — próximo: Bloco 4 (Hedge Funds)</span>
+    <span>DashAgro · Bloco 3 de 5 — próximo: Bloco 4 (Hedge Funds)</span>
     <span>Fontes: USDA/FAS, USDA/NASS, elaboração própria</span>
   </footer>
 
@@ -1733,8 +1711,8 @@
   </div>
 
   <footer>
-    <span>DashAgro · Bloco 4 de 6 — próximo: Bloco 5 (Contratos &amp; Câmbio)</span>
-    <span>Fonte: CFTC Legacy COT (Non-Commercial), planilha do usuário + leitura complementar via CFTC Disaggregated</span>
+    <span>DashAgro · Bloco 4 de 5 — próximo: Bloco 5 (Contratos &amp; Câmbio)</span>
+    <span>Fonte: CFTC Legacy COT (Non-Commercial), elaboração própria</span>
   </footer>
 
 </div>
@@ -1794,8 +1772,8 @@
   </div>
 
   <footer>
-    <span>DashAgro · Bloco 5 de 6 — próximo: Resumo executivo</span>
-    <span>Fonte: planilha do usuário (CBOT/USD-BRL)</span>
+    <span>DashAgro · Bloco 5 de 5 — próximo: Resumo executivo</span>
+    <span>Fontes: CBOT e ICE via Yahoo Finance, Banco Central do Brasil (USD/BRL)</span>
   </footer>
 
 </div>
@@ -1911,7 +1889,7 @@ function render(range){
           borderDash:[2,4],
         },
         {
-          label:'Forte (2,0°C)',
+          label:'Muito forte (2,0°C)',
           data: labels.map(()=>2.0),
           borderColor:'rgba(232,115,74,0.5)',
           borderWidth:1,
@@ -1919,7 +1897,7 @@ function render(range){
           borderDash:[1,2],
         },
         {
-          label:'Forte (−2,0°C)',
+          label:'Muito forte (−2,0°C)',
           data: labels.map(()=>-2.0),
           borderColor:'rgba(63,167,160,0.5)',
           borderWidth:1,
@@ -2067,7 +2045,7 @@ function renderTable(id, type){
 renderTable('ninoTable','nino');
 renderTable('ninaTable','nina');
 
-// ---- mapa regional de chuva (piloto) ----
+// ---- mapa regional de chuva ----
 (function(){
   const img = document.getElementById('mapaClimaImg');
   const dataEl = document.getElementById('mapaClimaData');
@@ -2524,9 +2502,53 @@ renderMiniLines('chartAlgodaoColheita', BRA_NATIONAL['Algodão|Colheita']);
 renderMiniLines('chartMilho2Colheita', BRA_NATIONAL['Milho 2ª safra|Colheita']);
 
 
+// ---------- EUA: cards e datas ----------
+const MESES_MIN = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+function latestSeason(byYear){
+  return Object.keys(byYear).filter(y => byYear[y].some(p=>p.v!==null)).sort().pop();
+}
+function lastReadings(byYear){
+  const season = latestSeason(byYear);
+  const pts = byYear[season].filter(p=>p.v!==null);
+  const last = pts[pts.length-1], prev = pts[pts.length-2];
+  const [d,m] = last.week.split('/').map(Number);
+  return {season, last, prev, date:new Date(+season.slice(0,4), m-1, d)};
+}
+function fmtDia(dt){ return String(dt.getDate()).padStart(2,'0')+'/'+MESES_MIN[dt.getMonth()]+'/'+String(dt.getFullYear()).slice(2); }
+
+(function(){
+  const items = [
+    ['Milho · Bom+Ótimo', EUA_CONDITION.Milho],
+    ['Soja · Bom+Ótimo', EUA_CONDITION.Soja],
+    ['Subsolo · Adequada+Excedente', EUA_SUBSOLO],
+  ].map(([label,series]) => ({label, ...lastReadings(series)}));
+  document.getElementById('b2_euaCards').innerHTML = items.map(it=>{
+    const diff = it.prev ? it.last.v - it.prev.v : null;
+    const txt = diff===null ? '' : diff===0 ? 'Estável vs. semana anterior'
+      : (diff>0?'▲ ':'▼ ')+Math.abs(diff)+(Math.abs(diff)===1?' pt':' pts')+' vs. semana anterior';
+    return `<div class="stat-card">
+      <div class="cap2">${it.label} (${fmtDia(it.date)})</div>
+      <div class="v2">${it.last.v}<small>%</small></div>
+      <div class="delta ${diff>0?'up':diff<0?'down':''}">${txt}</div>
+      <div class="cap-note">Safra ${it.season}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('b2_dataEua').textContent = fmtDia(new Date(Math.max(...items.map(i=>i.date)))).toUpperCase();
+
+  // "2026/27 (18/12)": o plantio de verão cai no 1º ano da safra; plantio da
+  // 2ª safra e toda colheita caem no 2º
+  const datas = Object.entries(BRA_STATE_SNAPSHOT).map(([k,snap])=>{
+    const [,ano,d,m] = snap.year.match(/^(\d{4})\/\d{2} \((\d{2})\/(\d{2})\)$/);
+    const primeiroAno = k.endsWith('|Plantio') && +m>=7;
+    return new Date(+ano + (primeiroAno?0:1), +m-1, +d);
+  });
+  document.getElementById('b2_dataBra').textContent = fmtDia(new Date(Math.max(...datas))).toUpperCase();
+})();
+
 // ---------- EUA condition charts ----------
 function renderConditionChart(canvasId, dataByYear){
   const years = Object.keys(dataByYear);
+  const latest = latestSeason(dataByYear);
   let longest = years.reduce((a,b)=> dataByYear[a].length >= dataByYear[b].length ? a : b);
   const labels = dataByYear[longest].map(p=>p.week);
   const datasets = years.map((y,i)=>{
@@ -2534,7 +2556,7 @@ function renderConditionChart(canvasId, dataByYear){
     let dash = [3,3];
     let width = 1.3;
     let pointRadius = 0;
-    if(y==='2025/26'){ color='#e8734a'; dash=[]; width=2.6; pointRadius=3; }
+    if(y===latest){ color='#e8734a'; dash=[]; width=2.6; pointRadius=3; }
     if(y==='2003/04'){ color='#c25a37'; dash=[6,3]; width=1.6; }
     return {
       label:y,
@@ -2578,12 +2600,13 @@ renderConditionChart('chartEuaMilho', EUA_CONDITION.Milho);
 // ---------- Subsolo ----------
 (function(){
   const years = Object.keys(EUA_SUBSOLO);
+  const latest = latestSeason(EUA_SUBSOLO);
   let longest = years.reduce((a,b)=> EUA_SUBSOLO[a].length >= EUA_SUBSOLO[b].length ? a : b);
   const labels = EUA_SUBSOLO[longest].map(p=>p.week);
   const datasets = years.map((y,i)=>{
     let color = palette[i%palette.length];
     let dash=[3,3], width=1.3, pointRadius=0;
-    if(y==='2025/26'){ color='#5b9bd5'; dash=[]; width=2.6; pointRadius=3; }
+    if(y===latest){ color='#5b9bd5'; dash=[]; width=2.6; pointRadius=3; }
     return { label:y, data: EUA_SUBSOLO[y].map(p=>p.v), borderColor:color, borderWidth:width, borderDash:dash,
              pointRadius:pointRadius, pointBackgroundColor:color, pointBorderColor:color, tension:0.25, fill:false };
   });
@@ -2633,6 +2656,8 @@ function switchCrop_b3(key){
 window.switchCrop_b3 = switchCrop_b3;
 
 function fmt1(v){ return v===undefined || v===null ? '<span class="napprox">n/d</span>' : v.toFixed(1); }
+function lastClosed(data){ return data.years[data.years.length-1]; }
+function seasonCols(data){ return [...data.years, data.cur, data.cur2].filter(Boolean); }
 function fmtPct(v){ return v===undefined ? '—' : v.toFixed(1)+'%'; }
 // unit==='pp': a métrica em si já é um percentual (ex.: estoque/consumo) —
 // a variação é mostrada em pontos percentuais (pp), não como % relativo,
@@ -2666,8 +2691,8 @@ function buildRow(data, allCols, label, indent, getVal, opts){
     html += `<td class="mono${isCurrent?' current-col':''}${isSep?' col-sep':''}">${opts.fmt ? opts.fmt(v) : fmt1(v)}</td>`;
   });
   const curV = getVal(data.cur2);
-  const prevMonthV = getVal(data.cur);
-  const lastSeasonV = getVal('2024/25');
+  const prevMonthV = data.cur ? getVal(data.cur) : undefined;
+  const lastSeasonV = getVal(lastClosed(data));
   html += deltaCell(curV, prevMonthV, '', opts.unit);
   html += deltaCell(curV, lastSeasonV, 'narrow-col', opts.unit);
   html += '</tr>';
@@ -2679,14 +2704,14 @@ function sectionHead(allCols, label){
 
 function renderTable(key){
   const data = CROPS[key];
-  const allCols = [...data.years, data.cur, data.cur2];
+  const allCols = seasonCols(data);
   const table = document.getElementById('b3_table_'+key);
   let html = `<thead><tr><th class="rowlabel">${data.title[0].toUpperCase()+data.title.slice(1)} (milhões de t)</th>`;
   allCols.forEach(col=>{
     const isSep = col===data.cur;
     html += `<th class="mono${col===data.cur2?' current-col':''}${isSep?' col-sep':''}">${data.colDisplay[col]}</th>`;
   });
-  html += '<th class="mono">Δ% mês</th><th class="mono narrow-col">Δ% vs<br>24/25</th></tr></thead><tbody>';
+  html += `<th class="mono">Δ% vs<br>${data.cur ? data.colDisplay[data.cur] : '—'}</th><th class="mono narrow-col">Δ% vs<br>${lastClosed(data).slice(2)}</th></tr></thead><tbody>`;
 
   html += buildRow(data, allCols, 'Estoque inicial', false, c=>data.world[c]?.beg);
 
@@ -2725,39 +2750,41 @@ function renderTable(key){
 function renderStatusCards(key){
   const data = CROPS[key];
   const cur = data.world[data.cur2];
-  const prev = data.world[data.cur];
-  const lastSeason = data.world['2024/25'];
+  const prev = data.cur ? data.world[data.cur] : null;
+  const last = lastClosed(data);
+  const lastSeason = data.world[last];
   const ratioCur = (cur.cons!=null) ? (cur.end/cur.cons*100) : null;
   const ratioLast = (lastSeason.cons!=null) ? (lastSeason.end/lastSeason.cons*100) : null;
-  const priceCur = data.price[data.cur2], priceLast = data.price['2024/25'];
+  const priceCur = data.price[data.cur2], priceLast = data.price[last];
+  const deltaVs = field => prev ? `<div class="delta ${cur[field]>=prev[field]?'up':'down'}">${cur[field]>=prev[field]?'▲':'▼'} ${Math.abs(cur[field]-prev[field]).toFixed(1)} Mt vs. ${data.colDisplay[data.cur]}</div>` : '';
   const el = document.getElementById('b3_statusStrip_'+key);
   el.innerHTML = `
     <div class="stat-card">
       <div class="cap2">Estoque final mundial (${data.colDisplay[data.cur2]})</div>
       <div class="v2">${cur.end.toFixed(1)}<small> Mt</small></div>
-      <div class="delta ${cur.end>=prev.end?'up':'down'}">${cur.end>=prev.end?'▲':'▼'} ${Math.abs(cur.end-prev.end).toFixed(1)} Mt vs. ${data.colDisplay[data.cur]}</div>
+      ${deltaVs('end')}
     </div>
     <div class="stat-card">
       <div class="cap2">Relação estoque/consumo</div>
       <div class="v2">${ratioCur!=null ? ratioCur.toFixed(1) : 'n/d'}<small>%</small></div>
-      <div class="delta">${ratioLast!=null ? 'vs. '+ratioLast.toFixed(1)+'% no fechamento 2024/25' : 'sem dado de consumo em 2024/25'}</div>
+      <div class="delta">${ratioLast!=null ? 'vs. '+ratioLast.toFixed(1)+'% em '+last : 'sem dado de consumo em '+last}</div>
     </div>
     <div class="stat-card">
       <div class="cap2">Produção mundial (${data.colDisplay[data.cur2]})</div>
       <div class="v2">${cur.prod.toFixed(1)}<small> Mt</small></div>
-      <div class="delta ${cur.prod>=prev.prod?'up':'down'}">${cur.prod>=prev.prod?'▲':'▼'} ${Math.abs(cur.prod-prev.prod).toFixed(1)} Mt vs. ${data.colDisplay[data.cur]}</div>
+      ${deltaVs('prod')}
     </div>
     <div class="stat-card">
-      <div class="cap2">Preço médio da safra (MYA)</div>
-      <div class="v2">${priceCur.toFixed(2)}<small> ${data.priceUnit}</small></div>
-      <div class="delta">vs. ${priceLast.toFixed(2)} ${data.priceUnit} em 2024/25</div>
+      <div class="cap2">Preço médio da safra (${data.colDisplay[data.cur2]})</div>
+      <div class="v2">${priceCur!=null ? priceCur.toFixed(2) : 'n/d'}<small> ${data.priceUnit}</small></div>
+      <div class="delta">vs. ${priceLast.toFixed(2)} ${data.priceUnit} em ${last}</div>
     </div>
   `;
 }
 
 function renderCharts(key){
   const data = CROPS[key];
-  const allCols = [...data.years, data.cur, data.cur2];
+  const allCols = seasonCols(data);
   const chartLabels = allCols.map(c=>data.colDisplay[c]);
 
   if(chartInstances[key+'_pc']) chartInstances[key+'_pc'].destroy();
@@ -2793,13 +2820,13 @@ function renderCharts(key){
     }
   });
 
-  // Determina o país do 2º gráfico: soja fica fixa em EUA (pedido do usuário, é o player mais
+  // Determina o país do 2º gráfico: soja fica fixa em EUA (é o player mais
   // relevante nesse quesito independente do valor de r); milho e algodão usam o país com maior |r|.
   const candidates = data.rowLabels.filter(l=>l!=='Outros');
   let best = null;
   if(key === 'soja'){
     const country = 'EUA';
-    const cols = allCols.filter(c => data.endCountry[c]?.[country] !== undefined && data.price[c] !== undefined);
+    const cols = allCols.filter(c => data.endCountry[c]?.[country] !== undefined && data.price[c] != null);
     const xs = cols.map(c=>data.endCountry[c][country]);
     const ys = cols.map(c=>data.price[c]);
     const n = xs.length;
@@ -2810,7 +2837,7 @@ function renderCharts(key){
     best = {country, r: num/Math.sqrt(dx2*dy2), n, fixed:true};
   } else {
     candidates.forEach(country=>{
-      const cols = allCols.filter(c => data.endCountry[c]?.[country] !== undefined && data.price[c] !== undefined);
+      const cols = allCols.filter(c => data.endCountry[c]?.[country] !== undefined && data.price[c] != null);
       if(cols.length < 4) return;
       const xs = cols.map(c=>data.endCountry[c][country]);
       const ys = cols.map(c=>data.price[c]);
@@ -2862,6 +2889,9 @@ function renderCharts(key){
   const fixedNote = best.fixed ? ' (fixado em EUA — principal player de referência para soja)' : ' (maior módulo de r entre os países testados)';
   badge.innerHTML = `<b style="color:${best.r<0?'#e85a5a':'#4caf6d'};">${best.country}: r = ${best.r.toFixed(2)}</b> — correlação ${strength} e ${best.r<0?'negativa':'positiva'}${fixedNote}; n=${best.n} safras.`;
 }
+
+document.getElementById('b3_safra').textContent = CROPS.soja.season;
+document.getElementById('b3_relatorio').textContent = CROPS.soja.colDisplay[CROPS.soja.cur2].toUpperCase();
 
 Object.keys(CROPS).forEach(key=>{
   renderTable(key);

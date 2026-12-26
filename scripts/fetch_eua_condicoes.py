@@ -8,25 +8,18 @@ Fonte oficial, precisa de chave gratuita:
 Endpoint: https://quickstats.nass.usda.gov/api/api_GET/
 
 *** ATENÇÃO — ESTE SCRIPT COBRE SÓ A PARTE DOS EUA DO BLOCO 2 ***
-Conab (Brasil) e Bolsa de Cereales (Argentina) não têm API pública
-conhecida — essas duas partes continuam manuais (planilha/boletim que o
-usuário envia). Ver README para o panorama completo do Bloco 2.
+A parte do Brasil (Conab) fica em fetch_conab.py.
 
 Lógica dos dados:
 - "% bom + excelente" não vem pronto da API — é a SOMA de duas categorias
   separadas: "PCT EXCELLENT" e "PCT GOOD". Isso é buscado e somado aqui.
 - Mesma lógica para umidade de subsolo: "PCT ADEQUATE" + "PCT SURPLUS".
-- O dashboard usa rótulos de semana no formato "DD/MM" (dia/mês, PT-BR) —
-  a API retorna `week_ending` em formato YYYY-MM-DD (sempre um domingo).
-  IMPORTANTE: o dashboard rotula cada semana pela SEXTA-FEIRA seguinte
-  (domingo + 5 dias), não pelo próprio domingo — ver `_week_label()` e
-  `DASHBOARD_LABEL_OFFSET_DAYS`. Confirmado comparando os rótulos já
-  existentes no HTML contra as datas reais da API: sem esse ajuste,
-  `merge_into_series` nunca encontra a semana correspondente e a
-  atualização vira um no-op silencioso (roda sem erro, mas não muda
-  nada — foi exatamente o que aconteceu na primeira validação real).
-- Só a safra corrente (chave "2025/26" no HTML, ajustar para "2026/27"
-  quando a safra virar) é atualizada; anos anteriores não mudam.
+- O ano da API é o ano do plantio: 2026 = safra 2026/27.
+- Todas as safras do gráfico são rebuscadas a cada rodada, então a virada de
+  safra é automática e não há histórico digitado à mão.
+- Cada semana é rotulada pelo domingo de referência do levantamento
+  (`week_ending`) na safra mais recente; as demais safras entram na semana
+  mais próxima (os domingos caem em dias diferentes a cada ano).
 
 Validado com chamada real (via GitHub Actions) em 2026-08-11:
 - A consulta de condição (soja/milho) funcionou de primeira — os
@@ -48,11 +41,6 @@ Validado com chamada real (via GitHub Actions) em 2026-08-11:
      `sector_desc="CROPS"` + `agg_level_desc="NATIONAL"` a API retornou
      19 linhas para 2026, uma por semana — consistente com o número de
      relatórios semanais já publicados na safra).
-
-IMPORTANTE PARA QUEM FOR VALIDAR (Claude Code):
-- Conferir a MARKETING_YEAR / rótulo de safra corrente — está fixo como
-  "2025/26" abaixo; atualizar manualmente quando a safra virar (ou, numa
-  segunda iteração, calcular isso a partir da data atual).
 """
 import os
 import sys
@@ -65,8 +53,8 @@ from inject_utils import load_html, save_html, replace_const, extract_const
 NASS_API_KEY = os.environ.get("NASS_API_KEY")
 NASS_BASE = "https://quickstats.nass.usda.gov/api/api_GET/"
 
-CURRENT_SEASON_LABEL = "2025/26"  # ajustar quando a safra virar
-YEAR = 2026  # ano-safra corrente nos EUA (ajustar junto com o acima)
+N_SEASONS = 6
+DROUGHT_YEAR = 2003  # referência de ano de seca nos gráficos de condição
 
 CONDITION_ITEMS = {
     "Soja": "SOYBEANS",
@@ -76,86 +64,75 @@ CONDITION_ITEMS = {
 
 def _nass_get(params: dict):
     params = {**params, "key": NASS_API_KEY, "format": "JSON"}
-    resp = requests.get(NASS_BASE, params=params, timeout=30)
-    resp.raise_for_status()
+    resp = requests.get(NASS_BASE, params=params, timeout=60)
+    if not resp.ok:  # a URL carrega a chave: não deixar vazar no log
+        raise RuntimeError(f"NASS respondeu {resp.status_code}: {resp.text[:200]}")
     return resp.json().get("data", [])
 
 
-# O `week_ending` da API do NASS é sempre um domingo (fim da semana de
-# levantamento, segunda-domingo). O dashboard rotula cada semana pela
-# sexta-feira seguinte (domingo + 5 dias) — confirmado comparando os
-# rótulos já existentes no HTML contra as datas reais retornadas pela
-# API. Sem esse ajuste, merge_into_series nunca encontra a semana
-# correspondente e a atualização vira um no-op silencioso.
-DASHBOARD_LABEL_OFFSET_DAYS = 5
+def season_label(year: int) -> str:
+    return f"{year}/{(year + 1) % 100:02d}"
 
 
-def _week_label(week_ending: str) -> str:
-    date = datetime.datetime.strptime(week_ending, "%Y-%m-%d")
-    date += datetime.timedelta(days=DASHBOARD_LABEL_OFFSET_DAYS)
-    return date.strftime("%d/%m")
-
-
-def fetch_condition_good_excellent(commodity: str):
-    """Retorna {week_label('DD/MM'): pct_bom_mais_excelente} para a safra
-    corrente."""
-    rows = _nass_get({
-        "source_desc": "SURVEY",
-        "sector_desc": "CROPS",
-        "commodity_desc": commodity,
-        "statisticcat_desc": "CONDITION",
-        "agg_level_desc": "NATIONAL",
-        "freq_desc": "WEEKLY",
-        "year": YEAR,
-    })
-    by_week = {}
+def sum_by_week(rows: list, suffixes: tuple) -> dict:
+    """{ano: {domingo (date): soma das categorias}}"""
+    out = {}
     for r in rows:
-        desc = r["short_desc"]  # ex: "SOYBEANS - CONDITION, MEASURED IN PCT EXCELLENT"
-        if "PCT EXCELLENT" not in desc and "PCT GOOD" not in desc:
-            continue
-        if "PCT GOOD" in desc and "PCT GOOD," not in desc and "VERY" in desc:
-            continue  # evita casar "VERY POOR"/"VERY GOOD" por engano
-        label = _week_label(r["week_ending"])
-        val = float(r["Value"].replace(",", ""))
-        by_week.setdefault(label, 0.0)
-        by_week[label] += val
-    return {k: round(v, 0) for k, v in by_week.items()}
+        if r["short_desc"].endswith(suffixes):
+            week = datetime.date.fromisoformat(r["week_ending"])
+            weeks = out.setdefault(int(r["year"]), {})
+            weeks[week] = weeks.get(week, 0) + float(r["Value"])
+    return out
 
 
-def fetch_subsoil_adequate_surplus():
+def fetch_condition(commodity: str) -> dict:
     rows = _nass_get({
-        "source_desc": "SURVEY",
-        "sector_desc": "CROPS",
-        "short_desc": "SOIL, SUBSOIL - MOISTURE, MEASURED IN PCT ADEQUATE",
-        "agg_level_desc": "NATIONAL",
-        "freq_desc": "WEEKLY",
-        "year": YEAR,
+        "source_desc": "SURVEY", "sector_desc": "CROPS", "commodity_desc": commodity,
+        "statisticcat_desc": "CONDITION", "agg_level_desc": "NATIONAL",
+        "freq_desc": "WEEKLY", "year__GE": DROUGHT_YEAR,
     })
-    rows_surplus = _nass_get({
-        "source_desc": "SURVEY",
-        "sector_desc": "CROPS",
-        "short_desc": "SOIL, SUBSOIL - MOISTURE, MEASURED IN PCT SURPLUS",
-        "agg_level_desc": "NATIONAL",
-        "freq_desc": "WEEKLY",
-        "year": YEAR,
-    })
-    by_week = {}
-    for r in rows + rows_surplus:
-        label = _week_label(r["week_ending"])
-        val = float(r["Value"].replace(",", ""))
-        by_week.setdefault(label, 0.0)
-        by_week[label] += val
-    return {k: round(v, 0) for k, v in by_week.items()}
+    return sum_by_week(rows, ("PCT GOOD", "PCT EXCELLENT"))
 
 
-def merge_into_series(existing_series: list, new_values: dict) -> list:
-    """existing_series é uma lista de {"week": "DD/MM", "v": numero_ou_null};
-    atualiza só as semanas presentes em new_values, preservando a ordem e
-    os rótulos originais."""
-    for entry in existing_series:
-        if entry["week"] in new_values:
-            entry["v"] = new_values[entry["week"]]
-    return existing_series
+def fetch_subsoil() -> dict:
+    rows = []
+    for cat in ("ADEQUATE", "SURPLUS"):
+        rows += _nass_get({
+            "source_desc": "SURVEY", "sector_desc": "CROPS",
+            "short_desc": f"SOIL, SUBSOIL - MOISTURE, MEASURED IN PCT {cat}",
+            "agg_level_desc": "NATIONAL", "freq_desc": "WEEKLY",
+            "year__GE": datetime.date.today().year - N_SEASONS - 1,
+        })
+    return sum_by_week(rows, ("PCT ADEQUATE", "PCT SURPLUS"))
+
+
+def build_series(by_year: dict, extra_years: tuple = (), start=(5, 25), end=(11, 30)) -> dict:
+    """{safra: [{"week": "DD/MM", "v": n|None}]}, da mais nova à mais antiga,
+    todas com os mesmos rótulos de semana (os da safra mais nova)."""
+    latest = max(by_year)
+    years = [y for y in range(latest, latest - N_SEASONS, -1) if y in by_year]
+    years += [y for y in extra_years if y in by_year and y not in years]
+
+    anchor = max(by_year[latest])
+    first, last = datetime.date(latest, *start), datetime.date(latest, *end)
+    sundays = [anchor + datetime.timedelta(weeks=k) for k in range(-52, 53)]
+    sundays = [d for d in sundays if first <= d <= last]
+
+    columns = {}
+    for y in years:
+        shifted = {(w - datetime.date(y, 1, 1)).days: v for w, v in by_year[y].items()}
+        columns[y] = []
+        for d in sundays:
+            day = (d - datetime.date(latest, 1, 1)).days
+            near = [k for k in shifted if abs(k - day) <= 3]
+            columns[y].append(shifted[near[0]] if near else None)
+
+    used = [i for i in range(len(sundays)) if any(columns[y][i] is not None for y in years)]
+    span = range(used[0], used[-1] + 1)
+    return {
+        season_label(y): [{"week": sundays[i].strftime("%d/%m"), "v": columns[y][i]} for i in span]
+        for y in years
+    }
 
 
 def update_html(html_path: str) -> str:
@@ -167,27 +144,16 @@ def update_html(html_path: str) -> str:
         )
 
     html = load_html(html_path)
-
-    condition = extract_const(html, "EUA_CONDITION")
-    for label, commodity in CONDITION_ITEMS.items():
-        new_vals = fetch_condition_good_excellent(commodity)
-        condition[label][CURRENT_SEASON_LABEL] = merge_into_series(
-            condition[label][CURRENT_SEASON_LABEL], new_vals
-        )
+    condition = {
+        label: build_series(fetch_condition(commodity), (DROUGHT_YEAR,))
+        for label, commodity in CONDITION_ITEMS.items()
+    }
     html = replace_const(html, "EUA_CONDITION", condition)
-
-    subsolo = extract_const(html, "EUA_SUBSOLO")
-    new_subsolo = fetch_subsoil_adequate_surplus()
-    subsolo[CURRENT_SEASON_LABEL] = merge_into_series(
-        subsolo[CURRENT_SEASON_LABEL], new_subsolo
-    )
-    html = replace_const(html, "EUA_SUBSOLO", subsolo)
-
+    html = replace_const(html, "EUA_SUBSOLO", build_series(fetch_subsoil()))
     return html
 
 
 if __name__ == "__main__":
     path = sys.argv[1] if len(sys.argv) > 1 else "../members/mig7lpqvfqpa36k5v3u8rc98/index.html"
-    new_html = update_html(path)
-    save_html(path, new_html)
+    save_html(path, update_html(path))
     print(f"[eua_condicoes] EUA_CONDITION e EUA_SUBSOLO atualizados em {path}")

@@ -1,54 +1,105 @@
-"""Sondagem temporária (só leitura, não altera arquivos) — será removida."""
-import json, collections, requests
-import fetch_oferta_demanda as o, fetch_eua_condicoes as e
+"""
+Orquestrador — roda os fetchers habilitados, em ordem, sobre o mesmo
+arquivo HTML. Cada fetcher é independente: se um falhar, os outros ainda
+devem rodar (fica registrado no log do GitHub Actions, mas não trava tudo).
 
-def t(name, fn):
+Roda sobre o dashboard completo (área de membros). O index.html da raiz é a
+amostra grátis (só Bloco 1), regerada no fim a partir dele.
+
+Uso:
+    python scripts/main.py ../members/mig7lpqvfqpa36k5v3u8rc98/index.html
+"""
+import sys
+import traceback
+
+import fetch_clima
+import fetch_clima_mapa
+import fetch_hedge_funds
+import fetch_oferta_demanda
+import fetch_prices
+import fetch_eua_condicoes
+import fetch_conab
+import generate_resumo
+import build_amostra
+
+
+def run_step(name, fn, path):
+    print(f"\n=== {name} ===")
     try:
-        print("\n###", name); fn()
-    except Exception as x:
-        print("ERRO", name, type(x).__name__, str(x)[:200].replace(str(e.NASS_API_KEY), "***"))
+        fn(path)
+        print(f"[{name}] OK")
+        return True
+    except Exception as e:
+        print(f"[{name}] FALHOU: {e}")
+        traceback.print_exc()
+        return False
 
-def countries():
-    r = o._get_with_retry(f"{o.PSD_BASE}/psd/countries").json()
-    print([(c.get("countryCode"), c.get("countryName")) for c in r if any(k in c.get("countryName","") for k in ("Brazil","United States","Argentina","China","India","European","Mexico","Egypt","Japan","Vietnam","Bangladesh","Turkey","Korea"))])
 
-def crop(k):
-    am = o.fetch_attribute_map()
-    for y in (2024, 2025, 2026):
-        w = o.fetch_commodity_year(o.COMMODITY_CODES[k], y)
-        if y == 2024: print("linha crua:", w[0])
-        print(k, y, "world", {am[r["attributeId"]].strip(): r["value"] for r in w}, "mes", {(r.get("calendarYear"), r.get("month")) for r in w})
-        c = o._get_with_retry(f"{o.PSD_BASE}/psd/commodity/{o.COMMODITY_CODES[k]}/country/all/year/{y}").json()
-        print("  paises", len(c), "meses", collections.Counter((r.get("calendarYear"), r.get("month")) for r in c).most_common(8))
-        for code in ("BR","US","AR","CH","IN","E4","MX","EG","JA","VM","BG","TU"):
-            print("   ", code, {am[r["attributeId"]].strip()[:22]: r["value"] for r in c if r["countryCode"]==code and am[r["attributeId"]].strip() in ("Production","Ending Stocks","Imports","Crush","FSI Consumption","Domestic Consumption","Domestic Use","Feed Dom. Consumption")})
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else "../members/mig7lpqvfqpa36k5v3u8rc98/index.html"
 
-def nass():
-    for com in ("SOYBEANS","CORN"):
-        for y in (2003, 2024, 2025, 2026):
-            rows = e._nass_get({"source_desc":"SURVEY","sector_desc":"CROPS","commodity_desc":com,"statisticcat_desc":"CONDITION","agg_level_desc":"NATIONAL","freq_desc":"WEEKLY","year":y})
-            d = collections.defaultdict(float)
-            for r in rows:
-                if r["short_desc"].endswith(("PCT GOOD","PCT EXCELLENT")): d[r["week_ending"]] += float(r["Value"])
-            print(com, y, len(rows), sorted(d.items()))
-    print({r["short_desc"] for r in rows})
+    results = {}
+    try:
+        print("SONDA 2027:", fetch_oferta_demanda.requests.get(fetch_oferta_demanda.PSD_BASE + "/psd/commodity/2222000/world/year/2027", headers=fetch_oferta_demanda.HEADERS, timeout=60).text[:300])
+    except Exception as e:
+        print("SONDA erro", type(e).__name__)
+    results["clima"] = run_step(
+        "clima (NOAA)",
+        lambda p: fetch_clima.save_html(p, fetch_clima.update_html(p)),
+        path,
+    )
+    results["mapa_clima"] = run_step(
+        "mapa_clima (Open-Meteo · mapas regionais de chuva)",
+        lambda p: fetch_clima_mapa.save_html(p, fetch_clima_mapa.update_html(p)),
+        path,
+    )
+    results["hedge_funds"] = run_step(
+        "hedge_funds (CFTC)",
+        lambda p: fetch_hedge_funds.save_html(p, fetch_hedge_funds.update_html(p)),
+        path,
+    )
+    results["oferta_demanda"] = run_step(
+        "oferta_demanda (USDA/PSD)",
+        lambda p: fetch_oferta_demanda.save_html(p, fetch_oferta_demanda.update_html(p)),
+        path,
+    )
+    results["precos"] = run_step(
+        "precos (CBOT/ICE/USD-BRL)",
+        lambda p: fetch_prices.save_html(p, fetch_prices.update_html(p)),
+        path,
+    )
+    results["eua_condicoes"] = run_step(
+        "eua_condicoes (NASS)",
+        lambda p: fetch_eua_condicoes.save_html(p, fetch_eua_condicoes.update_html(p)),
+        path,
+    )
+    results["conab"] = run_step(
+        "conab (Progresso de Safra · Brasil)",
+        lambda p: fetch_conab.save_html(p, fetch_conab.update_html(p)),
+        path,
+    )
+    # roda por último: depende dos dados que os fetchers acima acabaram de gravar
+    results["resumo"] = run_step(
+        "resumo (Leitura da semana)",
+        lambda p: generate_resumo.save_html(p, generate_resumo.update_html(p)),
+        path,
+    )
 
-def price():
-    for com, sd in (("SOYBEANS","SOYBEANS - PRICE RECEIVED, MEASURED IN $ / BU"),("CORN","CORN, GRAIN - PRICE RECEIVED, MEASURED IN $ / BU"),("COTTON","COTTON, UPLAND - PRICE RECEIVED, MEASURED IN $ / LB")):
-        rows = e._nass_get({"source_desc":"SURVEY","short_desc":sd,"agg_level_desc":"NATIONAL","freq_desc":"ANNUAL","year__GE":2023})
-        print(com, [(r["year"], r["reference_period_desc"], r["Value"], r["load_time"][:10]) for r in rows])
+    results["amostra"] = run_step(
+        "amostra grátis (index.html da raiz)",
+        build_amostra.update_sample,
+        path,
+    )
 
-def wasde():
-    for u in ("https://www.usda.gov/oce/commodity/wasde/wasde1226.xml","https://www.usda.gov/oce/commodity/wasde/latest.xls","https://www.usda.gov/oce/commodity/wasde/wasde1226.txt"):
-        try:
-            r = requests.get(u, timeout=20, headers={"User-Agent":"Mozilla/5.0"})
-            print(u, r.status_code, r.headers.get("content-type"), len(r.content), r.url)
-            if u.endswith(("xml","txt")) and r.ok:
-                x=r.text
-                for m in ("Avg. Farm Price","avg_farm","Season-average"):
-                    i=x.find(m); print(m, i, x[max(0,i-200):i+900] if i>=0 else "")
-        except Exception as x: print(u, type(x).__name__)
+    print("\n=== Resumo ===")
+    for k, v in results.items():
+        print(f"  {k}: {'OK' if v else 'FALHOU'}")
 
-t("paises", countries)
-for k in o.COMMODITY_CODES: t(k, lambda: crop(k))
-t("nass", nass); t("preco", price); t("wasde", wasde)
+    # sai com erro se TODOS falharam (evita commit vazio/sem sentido);
+    # se só alguns falharam, ainda vale commitar o que funcionou
+    if not any(results.values()):
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
