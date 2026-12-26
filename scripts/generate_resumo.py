@@ -193,7 +193,7 @@ def harvest_sentence(html):
             if abs(diff) < LIMIAR_MEDIA_PTS:
                 clause += f", em linha com a média {p['avg_span']} para a mesma semana"
             else:
-                clause += (f", {fmt(abs(diff))} p.p. {'à frente' if diff > 0 else 'atrás'} da média "
+                clause += (f", {fmt(abs(diff))} pontos {'à frente' if diff > 0 else 'atrás'} da média "
                            f"{p['avg_span']} para a mesma semana")
         clauses.append(clause)
     return f"No Brasil, {'; '.join(clauses)}."
@@ -265,7 +265,7 @@ def _eua_stat_card(crop_disp, cur, prev, season):
         delta_txt = f"Leitura final da safra {season}"
         cls = ""
     cls_attr = f" {cls}" if cls else ""
-    titulo = f"🇺🇸 {crop_disp} · Bom+Ótimo ({_fmt_ddmm_label(cur['week'])})"
+    titulo = f"🇺🇸 {crop_disp} · Lavoura boa ou ótima ({_fmt_ddmm_label(cur['week'])})"
     return (
         '      <div class="stat-card">\n'
         f'        <div class="cap2">{titulo}</div>\n'
@@ -296,9 +296,9 @@ def lavoura_preview(html):
     br_sentence = harvest_sentence(html)
     if br_sentence.startswith("No Brasil, "):
         br_sentence = "🇧🇷 " + br_sentence[len("No Brasil, "):]
-    us_bits = [f"{disp} em {fmt(cur['v'], 0)}% bom+ótimo" for disp, cur, prev, season in us_picks]
+    us_bits = [f"{disp} em {fmt(cur['v'], 0)}%" for disp, cur, prev, season in us_picks]
     us_final = all(_eua_encerrada(season, cur) for _, cur, _, season in us_picks)
-    us_txt = f" 🇺🇸 EUA (USDA NASS): {', '.join(us_bits)}{' (leitura final da safra)' if us_final else ''}."
+    us_txt = f" 🇺🇸 EUA (lavoura em condição boa ou ótima): {', '.join(us_bits)}{' (leitura final da safra)' if us_final else ''}."
     note_html = f'<p class="crop-note">{br_sentence}{us_txt}</p>'
 
     return strip_html, note_html
@@ -700,7 +700,7 @@ def apply_read_panel(html, paragraphs):
 
 def apply_updated_badge(html):
     now = datetime.now()
-    novo = f"{MESES_ABREV_MIN[now.month]}/{now.year}"
+    novo = f"{MESES_ABREV_MIN[now.month]}/{now:%y}"
     pattern = re.compile(
         r'(Dados mais recentes: <b>)[^<]+(</b>)'
     )
