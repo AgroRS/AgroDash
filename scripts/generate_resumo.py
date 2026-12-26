@@ -446,9 +446,10 @@ def hedge_preview(html):
         net, pct = obj["current"], obj["percentile"]
         # entre os 15% de semanas mais altas ou mais baixas da série: destaca em amarelo
         cls_attr = " warn" if pct >= 85 or pct <= 15 else ""
+        direcao = "alta" if net >= 0 else "queda"
         cards.append(
             '      <div class="stat-card">\n'
-            f'        <div class="cap2">{disp[name]} · Fundos apostam na {'alta' if net >= 0 else 'queda'}</div>\n'
+            f'        <div class="cap2">{disp[name]} · Fundos apostam na {direcao}</div>\n'
             f'        <div class="v2">{fmt(net / 1000, 1).replace("-", "−")}<small>mil contratos</small></div>\n'
             f'        <div class="delta{cls_attr}">{frase_frequencia(obj)}</div>\n'
             '      </div>'
