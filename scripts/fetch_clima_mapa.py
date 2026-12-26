@@ -308,25 +308,36 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
     grid_val = np.where(np.isnan(grid_val), grid_val_nearest, grid_val)
     grid_val = gaussian_filter(grid_val, sigma=SMOOTH_SIGMA)
 
-    fig = plt.figure(figsize=(6.5, 6), dpi=150)
     top = max(float(val_arr.max()), 1.0)
     levels_fill = np.linspace(0, top, 12)   # gradiente suave de fundo (só no modo satélite)
     levels_major = nice_levels(top)         # poucas linhas "redondas" com rótulo
     major_step = levels_major[1] - levels_major[0] if len(levels_major) > 1 else top
     levels_minor = np.arange(major_step / 2, top, major_step)  # intermediárias, sem rótulo
 
-    # Posição dos eixos definida manualmente (em vez de tight_layout +
-    # fig.colorbar(ax=ax) automático): dá controle fino sobre o quanto cada
-    # faixa de "chrome" (título, legenda, rótulos de lat/lon) consome, e
-    # maximiza a área do mapa em si — que é mais compacto com a legenda
-    # (colorbar) horizontal entre o título e o mapa, em vez de vertical do
-    # lado, e com fontes de eixo menores.
-    MAP_LEFT, MAP_RIGHT = 0.075, 0.988
-    MAP_BOTTOM = 0.075
-    TITLE_H, CBAR_LABEL_H, CBAR_H, CBAR_TICKS_H, CBAR_GAP = 0.055, 0.028, 0.026, 0.03, 0.012
-    map_top = 1 - (TITLE_H + CBAR_LABEL_H + CBAR_H + CBAR_TICKS_H + CBAR_GAP)
+    # Posição dos eixos definida manualmente, em polegadas absolutas (em vez
+    # de tight_layout + fig.colorbar(ax=ax) automático + figsize quadrado
+    # fixo): isso evita o desperdício que acontecia antes — como o mapa tem
+    # aspect="equal" e a malha lat/lon é ~quadrada, reservar uma caixa larga
+    # demais só sobra espaço em branco (metade pra cada lado, já que o
+    # ajuste de aspect centraliza o resultado). Em vez disso, a figura é
+    # dimensionada para que a caixa reservada pro mapa já seja ~quadrada:
+    # MAP_SIDE_IN de lado, mais as margens mínimas que cada rótulo precisa.
+    MAP_SIDE_IN = 5.3
+    LEFT_IN, RIGHT_IN, BOTTOM_IN = 0.52, 0.22, 0.38       # rótulos de lat/lon
+    TITLE_IN, CBAR_LABEL_IN, CBAR_IN, CBAR_TICKS_IN, CBAR_GAP_IN = 0.2, 0.13, 0.15, 0.16, 0.09
+    DPI = 150
 
-    ax = fig.add_axes([MAP_LEFT, MAP_BOTTOM, MAP_RIGHT - MAP_LEFT, map_top - MAP_BOTTOM])
+    top_chrome_in = TITLE_IN + CBAR_LABEL_IN + CBAR_IN + CBAR_TICKS_IN + CBAR_GAP_IN
+    fig_w_in = LEFT_IN + MAP_SIDE_IN + RIGHT_IN
+    fig_h_in = top_chrome_in + MAP_SIDE_IN + BOTTOM_IN
+    fig = plt.figure(figsize=(fig_w_in, fig_h_in), dpi=DPI)
+
+    map_left = LEFT_IN / fig_w_in
+    map_right = 1 - RIGHT_IN / fig_w_in
+    map_bottom = BOTTOM_IN / fig_h_in
+    map_top = 1 - top_chrome_in / fig_h_in
+
+    ax = fig.add_axes([map_left, map_bottom, map_right - map_left, map_top - map_bottom])
     ax.set_xlim(lon_arr.min(), lon_arr.max())
     ax.set_ylim(lat_arr.min(), lat_arr.max())
 
@@ -375,7 +386,7 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
     # colorbar horizontal, entre o título e o mapa — mais compacta que a
     # vertical ao lado (que "roubava" largura do mapa sem ganhar muito em
     # troca) e deixa o mapa em si maior na figura.
-    cax = fig.add_axes([MAP_LEFT, map_top + CBAR_GAP, MAP_RIGHT - MAP_LEFT, CBAR_H])
+    cax = fig.add_axes([map_left, map_top + CBAR_GAP_IN / fig_h_in, map_right - map_left, CBAR_IN / fig_h_in])
     cbar = fig.colorbar(sm, cax=cax, orientation="horizontal")
     cbar.ax.tick_params(labelsize=7)
     cax.set_title("mm acumulados", fontsize=8, pad=3)
@@ -388,7 +399,7 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
         )
     fig.suptitle(
         f"{praca['nome']} — chuva acumulada prevista (próx. {FORECAST_DAYS} dias)",
-        fontsize=11, x=(MAP_LEFT + MAP_RIGHT) / 2, y=0.995,
+        fontsize=11, x=(map_left + map_right) / 2, y=1 - (TITLE_IN * 0.35) / fig_h_in,
     )
     fig.savefig(out_path)
     plt.close(fig)
