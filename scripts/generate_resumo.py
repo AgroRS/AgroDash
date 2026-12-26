@@ -6,9 +6,9 @@ Por que um template com números calculados, em vez de tentar reconstruir a
 prosa da NOAA/Conab/CFTC palavra por palavra: texto livre de fonte externa
 muda de estrutura com frequência e quebra qualquer parser (mesmo problema já
 identificado e descartado pra Argentina/BCR). Aqui a "automação" é: sempre os
-mesmos 3 parágrafos, com os números e a classificação qualitativa (ex.:
-déficit/equilibrado/superávit, abaixo/acima/em linha com a média, percentil
-alto/baixo) recalculados a cada rodada a partir de RONI_SERIES, BRA_NATIONAL,
+mesmas 3 frases curtas (preços, lavoura, mundo), em linguagem de produtor, com
+os números e a classificação (ex.: atrasado/no ritmo normal/adiantado)
+recalculados a cada rodada a partir de RONI_SERIES, BRA_NATIONAL,
 CROPS e DATA — todos já atualizados por fetch_clima/fetch_conab/
 fetch_oferta_demanda/fetch_hedge_funds/fetch_prices antes deste script rodar.
 
@@ -140,23 +140,6 @@ def classify_roni(v):
     return f"{kind} {nivel}"
 
 
-def roni_paragraph_bits(html):
-    series = extract_const(html, "RONI_SERIES")
-    real = sorted(
-        [r for r in series if not r.get("forecast")],
-        key=lambda r: (r["year"], r["month"]),
-    )
-    cur = real[-1]
-    prev = real[-2] if len(real) > 1 else None
-    if prev is not None and abs(cur["roni"] - prev["roni"]) >= 0.1:
-        trend = "acima" if cur["roni"] > prev["roni"] else "abaixo"
-    else:
-        trend = "estável"
-    if prev is not None:
-        trend = (f"{trend} do" if trend != "estável" else "estável frente ao") + f" trimestre anterior ({fmt(prev['roni'], 2)}°C)"
-    return cur, classify_roni(cur["roni"]), trend
-
-
 def harvest_highlight(html, max_items=2):
     bn = extract_const(html, "BRA_NATIONAL")
     candidates = []
@@ -223,64 +206,6 @@ def mais_esticado(data1):
 
 def lado(obj):
     return "comprada" if obj["current"] >= 0 else "vendida"
-
-
-def world_balance_paragraph(html):
-    crops = extract_const(html, "CROPS")
-    grupos = {}
-    for name, c in crops.items():
-        grupos.setdefault(balanco_status(c["world"][c["cur2"]]), []).append(CROP_DISPLAY[name])
-
-    bits = []
-    if "déficit" in grupos:
-        g = grupos["déficit"]
-        bits.append(f"{join_pt(g)} {'têm' if len(g) > 1 else 'tem'} <b>consumo acima da produção</b>")
-    if "equilibrado" in grupos:
-        g = grupos["equilibrado"]
-        bits.append(f"{join_pt(g)} {'estão' if len(g) > 1 else 'está'} em equilíbrio entre produção e consumo")
-    if "superávit" in grupos:
-        g = grupos["superávit"]
-        bits.append(f"{join_pt(g)} {'têm' if len(g) > 1 else 'tem'} <b>produção acima do consumo</b>")
-    ref = crops["soja"]
-    balance = (f"No balanço mundial da safra {ref['season']} (relatório de "
-               f"{ref['colDisplay'][ref['cur2']].lower()}), {'; '.join(bits)}.")
-
-    data1 = extract_const(html, "DATA", occurrence=1)
-    top = mais_esticado(data1)
-    desde = data1[top]["series"][0]["date"][:4]
-    resto = join_pt([f"{CROP_DISPLAY[n]} ({lado(o)}, percentil {round(o['percentile'])})"
-                     for n, o in data1.items() if n != top])
-    funds = (f"Entre os fundos, a posição mais distante do normal é a de <b>{CROP_DISPLAY[top]}: "
-             f"líquida {lado(data1[top])}, no percentil {round(data1[top]['percentile'])}</b> da série "
-             f"desde {desde}. As demais: {resto}.")
-    return f"{balance} {funds}"
-
-
-def fx_paragraph(html):
-    data2 = extract_const(html, "DATA", occurrence=2)
-    usdbrl = data2["usdbrl"]
-    ratio = data2["ratio"]
-
-    cur, avg = usdbrl["current"], usdbrl["avg"]
-    n_anos = anos_de_serie(data2)
-    diffpct = (cur - avg) / avg * 100 if avg else 0
-    if abs(diffpct) < 1:
-        fx_txt = f"segue perto da média de {n_anos} anos (R$ {fmt(cur, 2)} vs. média de R$ {fmt(avg, 2)})"
-    elif diffpct > 0:
-        fx_txt = f"está {fmt(abs(diffpct), 0)}% acima da média de {n_anos} anos (R$ {fmt(cur, 2)} vs. média de R$ {fmt(avg, 2)})"
-    else:
-        fx_txt = f"está {fmt(abs(diffpct), 0)}% abaixo da média de {n_anos} anos (R$ {fmt(cur, 2)} vs. média de R$ {fmt(avg, 2)})"
-
-    rcur, ravg = ratio["current"], ratio["avg"]
-    rdiff = rcur - ravg
-    if abs(rdiff) < 0.03:
-        ratio_txt = f"está em linha com a média do mesmo período ({fmt(ravg, 2)}x)"
-    elif rdiff > 0:
-        ratio_txt = f"está acima da média do mesmo período ({fmt(ravg, 2)}x) — soja relativamente mais valorizada que o normal frente ao milho"
-    else:
-        ratio_txt = f"está abaixo da média do mesmo período ({fmt(ravg, 2)}x) — milho relativamente mais valorizado que o normal frente à soja"
-
-    return f"No câmbio, o USD/BRL {fx_txt}, e a relação de troca soja/milho ({fmt(rcur, 2)}x) {ratio_txt}."
 
 
 # ---- cards de prévia: Bloco 2 · Condições de lavoura ----
@@ -697,16 +622,68 @@ def apply_block_previews(html):
     return html
 
 
+def frase_precos(html):
+    """Direção da semana em Chicago/Nova York e o dólar frente à média."""
+    d2 = extract_const(html, "DATA", occurrence=2)
+    verbos = {}
+    for nome, serie in (("soja", "cbot_soja"), ("milho", "cbot_milho"), ("algodao", "cotton")):
+        ch = d2[serie]["change"]
+        plural_sing = ("subiram", "subiu") if ch > 0 else (("caíram", "caiu") if ch < 0 else ("ficaram estáveis", "ficou estável"))
+        verbos.setdefault(plural_sing, []).append(CROP_DISPLAY[nome])
+    precos = ", ".join(f"{join_pt(g)} {pl if len(g) > 1 else sg}" for (pl, sg), g in verbos.items())
+
+    usd = d2["usdbrl"]
+    dif = (usd["current"] - usd["avg"]) / usd["avg"] * 100
+    n = anos_de_serie(d2)
+    if abs(dif) < 1:
+        dolar = f"perto da média de {n} anos"
+    else:
+        dolar = f"{fmt(abs(dif), 0)}% {'acima' if dif > 0 else 'abaixo'} da média de {n} anos"
+    return f"<b>Preços:</b> na semana, {precos} (em dólar). Dólar a R$&nbsp;{fmt(usd['current'], 2)}: {dolar}."
+
+
+def frase_lavoura(html):
+    """Ritmo do campo no Brasil e, se houver El Niño/La Niña, o efeito típico no Sul."""
+    partes = []
+    for p in harvest_highlight(html):
+        crop, stage = p["key"].split("|")
+        txt = f"{stage.lower()} de {crop.lower()} em {fmt(p['value'], 0)}%"
+        if p["avg"] is not None:
+            dif = p["value"] - p["avg"]
+            txt += (", no ritmo normal" if abs(dif) < LIMIAR_MEDIA_PTS
+                    else (", <b>adiantado</b>" if dif > 0 else ", <b>atrasado</b>"))
+        partes.append(txt)
+    # "colheita" é feminino
+    partes = [re.sub(r"(adiantad|atrasad)o", r"\1a", t) if t.startswith("colheita") else t for t in partes]
+    campo = "; ".join(partes) or "sem plantio ou colheita em andamento"
+
+    reais = [r for r in extract_const(html, "RONI_SERIES") if not r.get("forecast")]
+    roni = max(reais, key=lambda r: (r["year"], r["month"]))["roni"]
+    clima = ""
+    if abs(roni) >= 0.5:
+        clima = f" {classify_roni(roni)} costuma trazer {'mais' if roni > 0 else 'menos'} chuva no Sul."
+    return f"<b>Lavoura:</b> {campo}.{clima}"
+
+
+def frase_mundo(html):
+    """Se o mundo vai consumir mais ou menos do que produz na safra."""
+    crops = extract_const(html, "CROPS")
+    grupos = {}
+    for nome, c in crops.items():
+        grupos.setdefault(balanco_status(c["world"][c["cur2"]]), []).append(CROP_DISPLAY[nome])
+    bits = []
+    if "déficit" in grupos:
+        bits.append(f"<b>consumo maior que a produção</b> em {join_pt(grupos['déficit'])}")
+    if "superávit" in grupos:
+        bits.append(f"<b>produção maior que o consumo</b> em {join_pt(grupos['superávit'])}")
+    if "equilibrado" in grupos:
+        bits.append(f"equilíbrio em {join_pt(grupos['equilibrado'])}")
+    return f"<b>Mundo:</b> na safra {crops['soja']['season']}, {'; '.join(bits)}."
+
+
 def build_paragraphs(html):
-    roni_cur, roni_class, roni_trend = roni_paragraph_bits(html)
-    p1 = (
-        f"No clima, o RONI (índice da NOAA para El Niño e La Niña) marcou <b>{fmt(roni_cur['roni'], 2)}°C</b> em {roni_cur['season']}/{roni_cur['year']}, "
-        f"<b>{roni_class}</b>, {roni_trend}. "
-        f"{harvest_sentence(html)}"
-    )
-    p2 = world_balance_paragraph(html)
-    p3 = fx_paragraph(html)
-    return [p3, p1, p2]  # preço e câmbio primeiro: é o que mexe na venda do produtor
+    # preço primeiro: é o que mexe na venda do produtor
+    return [frase_precos(html), frase_lavoura(html), frase_mundo(html)]
 
 
 def apply_read_panel(html, paragraphs):

@@ -1096,9 +1096,9 @@
 
   <div class="read-panel">
     <h2>Leitura da semana</h2>
-    <p>No câmbio, o USD/BRL está 7% acima da média de 6 anos (R$ 5,66 vs. média de R$ 5,29), e a relação de troca soja/milho (2,86x) está acima da média do mesmo período (2,44x) — soja relativamente mais valorizada que o normal frente ao milho.</p>
-    <p>No clima, o RONI (índice da NOAA para El Niño e La Niña) marcou <b>2,15°C</b> em SON/2026, <b>El Niño muito forte</b>, acima do trimestre anterior (2,01°C). No Brasil, <b>Algodão (plantio)</b> está em 9,3%, 4,7 p.p. atrás da média 2021/22–2025/26 para a mesma semana; <b>Soja (plantio)</b> está em 95,4%, em linha com a média 2021/22–2025/26 para a mesma semana.</p>
-    <p>No balanço mundial da safra 2026/27 (relatório de dez/26), milho e algodão têm <b>consumo acima da produção</b>; soja está em equilíbrio entre produção e consumo. Entre os fundos, a posição mais distante do normal é a de <b>milho: líquida vendida, no percentil 16</b> da série desde 2016. As demais: soja (comprada, percentil 70) e algodão (comprada, percentil 82).</p>
+    <p><b>Preços:</b> na semana, soja e milho subiram, algodão caiu (em dólar). Dólar a R$&nbsp;5,66: 7% acima da média de 6 anos.</p>
+    <p><b>Lavoura:</b> plantio de algodão em 9%, <b>atrasado</b>; plantio de soja em 95%, no ritmo normal. El Niño muito forte costuma trazer mais chuva no Sul.</p>
+    <p><b>Mundo:</b> na safra 2026/27, <b>consumo maior que a produção</b> em milho e algodão; equilíbrio em soja.</p>
   </div>
 
   <!-- ===================== BLOCO 5 · CONTRATOS & CÂMBIO ===================== -->
@@ -1286,14 +1286,13 @@
 
   <!-- ===== CHUVA NA REGIÃO ===== -->
   <style>
-    .praca-btn{
-      font-family:inherit;font-size:12px;letter-spacing:0.04em;
-      background:transparent;border:1px solid var(--ocean-line);color:var(--foam-dim);
-      padding:5px 11px;border-radius:4px;cursor:pointer;transition:all .15s;
+    .praca-campo{display:flex;align-items:center;gap:10px;width:100%;font-size:14px;color:var(--foam-dim);}
+    #mapaClimaPraca{
+      flex:1;min-width:0;max-width:340px;font-family:inherit;font-size:16px;color:var(--foam);
+      background:var(--ocean-mid);border:1px solid var(--ocean-line);border-radius:6px;
+      padding:11px 12px;cursor:pointer;color-scheme:dark;
     }
-    .praca-btn.on{border-color:var(--coral);color:var(--coral);background:var(--coral-glow);}
-    .praca-btn.praca-geo-btn{border-style:dashed;}
-    #mapaClimaToggle{flex-wrap:wrap;row-gap:8px;}
+    #mapaClimaPraca:focus-visible{outline:2px solid var(--coral);outline-offset:2px;}
     #mapaClimaGeoStatus{
       display:none;font-family:inherit;font-size:12px;color:var(--foam-dim);
       padding:36px 14px;text-align:center;border:1px dashed var(--ocean-line);border-radius:6px;
@@ -1307,24 +1306,26 @@
   <div>
   <div class="chart-panel">
     <div class="toolbar">
-      <div class="toggle-group" id="mapaClimaToggle">
-        <button class="praca-btn" data-praca="balsas_ma">Balsas (MA)</button>
-        <button class="praca-btn" data-praca="lem_ba">LEM (BA)</button>
-        <button class="praca-btn" data-praca="palmas_to">Palmas (TO)</button>
-        <button class="praca-btn on" data-praca="rio_verde_go">Rio Verde (GO)</button>
-        <button class="praca-btn" data-praca="sorriso_mt">Sorriso (MT)</button>
-        <button class="praca-btn" data-praca="lucas_rio_verde_mt">Lucas do Rio Verde (MT)</button>
-        <button class="praca-btn" data-praca="campo_novo_parecis_mt">Campo Novo do Parecis (MT)</button>
-        <button class="praca-btn" data-praca="rondonopolis_mt">Rondonópolis (MT)</button>
-        <button class="praca-btn" data-praca="chapadao_sul_ms">Chapadão do Sul (MS)</button>
-        <button class="praca-btn" data-praca="dourados_ms">Dourados (MS)</button>
-        <button class="praca-btn" data-praca="aracatuba_sp">Araçatuba (SP)</button>
-        <button class="praca-btn" data-praca="ribeirao_preto_sp">Ribeirão Preto (SP)</button>
-        <button class="praca-btn" data-praca="uberlandia_mg">Uberlândia (MG)</button>
-        <button class="praca-btn" data-praca="guarapuava_pr">Guarapuava (PR)</button>
-        <button class="praca-btn" data-praca="brasilia_df">Brasília (DF)</button>
-        <button class="praca-btn praca-geo-btn" data-praca="meu_local">📍 Seu Local</button>
-      </div>
+      <label class="praca-campo" for="mapaClimaPraca">Praça
+        <select id="mapaClimaPraca">
+          <option value="meu_local">📍 Usar minha localização</option>
+          <option value="lem_ba">LEM (BA)</option>
+          <option value="brasilia_df">Brasília (DF)</option>
+          <option value="rio_verde_go" selected>Rio Verde (GO)</option>
+          <option value="balsas_ma">Balsas (MA)</option>
+          <option value="uberlandia_mg">Uberlândia (MG)</option>
+          <option value="chapadao_sul_ms">Chapadão do Sul (MS)</option>
+          <option value="dourados_ms">Dourados (MS)</option>
+          <option value="campo_novo_parecis_mt">Campo Novo do Parecis (MT)</option>
+          <option value="lucas_rio_verde_mt">Lucas do Rio Verde (MT)</option>
+          <option value="rondonopolis_mt">Rondonópolis (MT)</option>
+          <option value="sorriso_mt">Sorriso (MT)</option>
+          <option value="guarapuava_pr">Guarapuava (PR)</option>
+          <option value="aracatuba_sp">Araçatuba (SP)</option>
+          <option value="ribeirao_preto_sp">Ribeirão Preto (SP)</option>
+          <option value="palmas_to">Palmas (TO)</option>
+        </select>
+      </label>
     </div>
     <div id="mapaClimaImgWrap">
       <img id="mapaClimaImg" src="mapas_clima/mapa_chuva_rio_verde_go.png" alt="Mapa regional de chuva acumulada prevista" style="width:100%;border-radius:6px;display:block;">
@@ -2146,7 +2147,7 @@ renderTable('ninaTable','nina');
   const faixaEl = document.getElementById('mapaClimaFaixa');
   const imgWrap = document.getElementById('mapaClimaImgWrap');
   const geoStatusEl = document.getElementById('mapaClimaGeoStatus');
-  const btns = document.querySelectorAll('#mapaClimaToggle .praca-btn');
+  const seletor = document.getElementById('mapaClimaPraca');
 
   // ---- "Seu Local": geolocalização + dados ao vivo (Open-Meteo direto do
   // navegador) — sem mapa de satélite (esse é pré-renderizado no servidor
@@ -2456,18 +2457,13 @@ renderTable('ninaTable','nina');
     renderBarChart(id);
   }
 
-  btns.forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      btns.forEach(b=>b.classList.remove('on'));
-      btn.classList.add('on');
-      selecionarPraca(btn.dataset.praca);
-    });
-  });
+  seletor.addEventListener('change', ()=> selecionarPraca(seletor.value));
 
   if(typeof MAPA_CLIMA_META !== 'undefined'){
     dataEl.textContent = dataCurta(MAPA_CLIMA_META.generated_at.slice(0,10));
   }
-  selecionarPraca('rio_verde_go');
+  seletor.value = 'rio_verde_go';  // o navegador pode restaurar outra opção ao recarregar
+  selecionarPraca(seletor.value);
 })();
 
 })();
