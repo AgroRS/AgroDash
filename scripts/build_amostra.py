@@ -14,7 +14,7 @@ SECTION_OPEN = '<section id="page-b1" class="dashagro-page" style="display:{};">
 BASE = ("<!-- base:inicio", "<!-- base:fim -->")
 MAP_HTML = ("  <!-- ===== CHUVA NA REGIÃO ===== -->", "  <!-- ===== STATUS ROW ===== -->")
 MAP_JS = ("// ---- mapa regional de chuva", "\n})();\n</script>")
-MAP_CONSTS = ("const MAPA_CLIMA_META", "function labelFor")
+MAP_CONSTS = ("const MAPA_CLIMA_META", "function mesesTrimestre")
 
 
 def _span(text, start, end, from_pos=0):
