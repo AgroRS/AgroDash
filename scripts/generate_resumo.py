@@ -700,7 +700,7 @@ def apply_read_panel(html, paragraphs):
 
 def apply_updated_badge(html):
     now = datetime.now()
-    novo = f"{MESES_ABREV_MIN[now.month]}/{now.year}"
+    novo = f"{MESES_ABREV_MIN[now.month]}/{now:%y}"
     pattern = re.compile(
         r'(Dados mais recentes: <b>)[^<]+(</b>)'
     )
