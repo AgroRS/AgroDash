@@ -97,7 +97,7 @@ test('compra, login e reembolso', async () => {
   const p = await ver(`${B}/app/`, c);
   assert.equal(p.status, 200);
   assert.equal(p.headers.get('cache-control'), 'private, no-cache');
-  assert.match(await p.text(), /Resumo Executivo/i);
+  assert.match(await p.text(), /id="page-b0"/);
 
   await avisa(assina(1, 30, { order_status: 'refunded', webhook_event_type: 'order_refunded' }));
   assert.equal((await ver(`${B}/app/`, c)).status, 302);

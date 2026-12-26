@@ -285,6 +285,18 @@ def nice_levels(top, target_n=6):
     return np.arange(0, top + step, step)
 
 
+# cores do painel (variáveis --ocean-panel, --foam e --foam-dim do HTML)
+# YlGnBu sem o terço mais escuro, que some sobre a imagem de satélite
+CORES_CHUVA = matplotlib.colors.LinearSegmentedColormap.from_list(
+    "chuva", matplotlib.colormaps["YlGnBu"](np.linspace(0, 0.62, 128)))
+COR_FUNDO, COR_TEXTO, COR_TEXTO_FRACO = "#122f44", "#e8f1f3", "#9fb4bf"
+
+
+def _grau(v, sufixo):
+    """-50.9 -> '50,9°O' (longitude) / -17.8 -> '17,8°S' (latitude)."""
+    return f"{abs(v):.1f}".replace(".", ",") + "°" + sufixo
+
+
 def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
     """
     Estilo final: isoietas (sem preenchimento, só linhas — grossas nos
@@ -324,13 +336,13 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
     # MAP_SIDE_IN de lado, mais as margens mínimas que cada rótulo precisa.
     MAP_SIDE_IN = 5.3
     LEFT_IN, RIGHT_IN, BOTTOM_IN = 0.52, 0.22, 0.38       # rótulos de lat/lon
-    TITLE_IN, CBAR_LABEL_IN, CBAR_IN, CBAR_TICKS_IN, CBAR_GAP_IN = 0.2, 0.13, 0.15, 0.16, 0.09
+    TITLE_IN, CBAR_IN, CBAR_TICKS_IN, CBAR_GAP_IN = 0.36, 0.15, 0.16, 0.06
     DPI = 150
 
-    top_chrome_in = TITLE_IN + CBAR_LABEL_IN + CBAR_IN + CBAR_TICKS_IN + CBAR_GAP_IN
+    top_chrome_in = TITLE_IN + CBAR_IN + CBAR_TICKS_IN + CBAR_GAP_IN
     fig_w_in = LEFT_IN + MAP_SIDE_IN + RIGHT_IN
     fig_h_in = top_chrome_in + MAP_SIDE_IN + BOTTOM_IN
-    fig = plt.figure(figsize=(fig_w_in, fig_h_in), dpi=DPI)
+    fig = plt.figure(figsize=(fig_w_in, fig_h_in), dpi=DPI, facecolor=COR_FUNDO)
 
     map_left = LEFT_IN / fig_w_in
     map_right = 1 - RIGHT_IN / fig_w_in
@@ -353,25 +365,26 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
     # mappable só pra colorbar — não depende de ter desenhado preenchimento
     # (no modo "none" não tem contourf visível, mas a escala de cor continua)
     norm = matplotlib.colors.Normalize(vmin=levels_fill.min(), vmax=levels_fill.max())
-    sm = matplotlib.cm.ScalarMappable(norm=norm, cmap="YlGnBu")
+    sm = matplotlib.cm.ScalarMappable(norm=norm, cmap=CORES_CHUVA)
     sm.set_array([])
 
     # linhas intermediárias (finas, sem rótulo) — dão referência de gradiente
     # entre um nível "redondo" e outro, sem precisar de preenchimento
     if len(levels_minor) > 0:
         ax.contour(
-            grid_lon, grid_lat, grid_val, levels=levels_minor, cmap="YlGnBu",
+            grid_lon, grid_lat, grid_val, levels=levels_minor, cmap=CORES_CHUVA,
             linewidths=0.8, alpha=0.8, vmin=levels_fill.min(), vmax=levels_fill.max(),
         )
 
     # linhas "redondas" grossas, com rótulo em mm — o balizamento principal
     cs = ax.contour(
-        grid_lon, grid_lat, grid_val, levels=levels_major, cmap="YlGnBu",
+        grid_lon, grid_lat, grid_val, levels=levels_major, cmap=CORES_CHUVA,
         linewidths=1.8, vmin=levels_fill.min(), vmax=levels_fill.max(),
     )
-    labels = ax.clabel(cs, inline=True, fontsize=7, fmt=lambda v: f"{v:.0f} mm")
+    labels = ax.clabel(cs, inline=True, fontsize=9, fmt=lambda v: f"{v:g} mm".replace(".", ","))
     for t in labels:
-        t.set_path_effects([pe.withStroke(linewidth=2.5, foreground="white")])
+        t.set_color("white")
+        t.set_path_effects([pe.withStroke(linewidth=2.5, foreground=COR_FUNDO)])
 
     point_color = "white" if background == "satellite" else "#555555"
     ax.scatter(lon_arr, lat_arr, s=10, c=point_color, edgecolors="#333333", linewidths=0.5, alpha=0.7)
@@ -379,17 +392,21 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
         [praca["lon"]], [praca["lat"]],
         s=160, marker="*", c="#e8734a", edgecolors="white", linewidths=1.2, zorder=5,
     )
-    ax.set_xlabel("Longitude", fontsize=8, labelpad=2)
-    ax.set_ylabel("Latitude", fontsize=8, labelpad=2)
-    ax.tick_params(axis="both", labelsize=7)
+    # todas as praças ficam a oeste e ao sul: o sufixo dispensa o título do eixo
+    ax.xaxis.set_major_formatter(lambda v, _: _grau(v, "O"))
+    ax.yaxis.set_major_formatter(lambda v, _: _grau(v, "S"))
+    ax.tick_params(axis="both", labelsize=8, colors=COR_TEXTO_FRACO)
+    for borda in ax.spines.values():
+        borda.set_color(COR_TEXTO_FRACO)
     ax.set_aspect("equal")
     # colorbar horizontal, entre o título e o mapa — mais compacta que a
     # vertical ao lado (que "roubava" largura do mapa sem ganhar muito em
     # troca) e deixa o mapa em si maior na figura.
-    cax = fig.add_axes([map_left, map_top + CBAR_GAP_IN / fig_h_in, map_right - map_left, CBAR_IN / fig_h_in])
+    cax = fig.add_axes([map_left, map_top + (CBAR_GAP_IN + CBAR_TICKS_IN) / fig_h_in, map_right - map_left, CBAR_IN / fig_h_in])
     cbar = fig.colorbar(sm, cax=cax, orientation="horizontal")
-    cbar.ax.tick_params(labelsize=7)
-    cax.set_title("mm acumulados", fontsize=8, pad=3)
+    cbar.ax.xaxis.set_major_formatter(lambda v, _: f"{v:g}".replace(".", ","))
+    cbar.ax.tick_params(labelsize=8, colors=COR_TEXTO_FRACO)
+    cbar.outline.set_edgecolor(COR_TEXTO_FRACO)
     if background == "satellite":
         ax.text(
             0.01, 0.01, "Imagem: Esri World Imagery",
@@ -398,10 +415,10 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
             bbox=dict(facecolor="black", alpha=0.4, pad=1, linewidth=0),
         )
     fig.suptitle(
-        f"{praca['nome']} — chuva acumulada prevista (próx. {FORECAST_DAYS} dias)",
-        fontsize=11, x=(map_left + map_right) / 2, y=1 - (TITLE_IN * 0.35) / fig_h_in,
+        f"{praca['nome']} — chuva prevista em {FORECAST_DAYS} dias (mm)",
+        fontsize=11, color=COR_TEXTO, x=(map_left + map_right) / 2, y=1 - (TITLE_IN * 0.35) / fig_h_in,
     )
-    fig.savefig(out_path)
+    fig.savefig(out_path, facecolor=COR_FUNDO)
     plt.close(fig)
 
 
