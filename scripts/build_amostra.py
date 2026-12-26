@@ -1,16 +1,18 @@
 """
 Regera a amostra grátis (index.html da raiz) a partir do Bloco 1 da área de
 membros, pra vitrine nunca ficar com dado mais velho que o produto. Só o
-conteúdo do bloco e o script são copiados; cabeçalho, CTAs e CSS são da
-própria amostra. O mapa regional de chuva é exclusivo de assinantes.
+conteúdo do bloco, o script e a base visual são copiados; cabeçalho, CTAs e o
+resto do CSS são da própria amostra. O mapa regional de chuva é exclusivo de assinantes.
 """
+import re
 import sys
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from inject_utils import load_html, save_html
 
 SECTION_OPEN = '<section id="page-b1" class="dashagro-page" style="display:{};">'
-MAP_HTML = ("  <!-- ===== REGIONAL RAIN MAP (PILOT) ===== -->", '  <div class="source-links"')
+BASE = ("<!-- base:inicio", "<!-- base:fim -->")
+MAP_HTML = ("  <!-- ===== CHUVA NA REGIÃO ===== -->", "  <!-- ===== STATUS ROW ===== -->")
 MAP_JS = ("// ---- mapa regional de chuva", "\n})();\n</script>")
 MAP_CONSTS = ("const MAPA_CLIMA_META", "function labelFor")
 
@@ -29,6 +31,14 @@ def build(members_html: str, sample_html: str) -> str:
     i, j = _span(members_html, SECTION_OPEN.format("none"), "</section>")
     section = _cut(members_html[i:j], MAP_HTML).replace(
         SECTION_OPEN.format("none"), SECTION_OPEN.format("block"), 1)
+
+    # na amostra não há outras páginas para onde ir
+    section = re.sub(r'<button type="button" class="prox".*?</button>', "<span>DashAgro</span>", section)
+
+    i, j = _span(members_html, *BASE)
+    base = members_html[i:j]
+    i, j = _span(sample_html, *BASE)
+    sample_html = sample_html[:i] + base + sample_html[j:]
 
     k = members_html.index("const RONI_SERIES")
     script_start = members_html.rindex("<script>", 0, k)

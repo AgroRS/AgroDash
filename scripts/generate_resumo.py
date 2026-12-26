@@ -31,11 +31,6 @@ from decimal import ROUND_HALF_UP, Decimal
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from inject_utils import load_html, save_html, extract_const
 
-MESES_ABREV = {
-    1: "JAN", 2: "FEV", 3: "MAR", 4: "ABR", 5: "MAI", 6: "JUN",
-    7: "JUL", 8: "AGO", 9: "SET", 10: "OUT", 11: "NOV", 12: "DEZ",
-}
-
 MESES_ABREV_MIN = {
     1: "jan", 2: "fev", 3: "mar", 4: "abr", 5: "mai", 6: "jun",
     7: "jul", 8: "ago", 9: "set", 10: "out", 11: "nov", 12: "dez",
@@ -446,7 +441,7 @@ def oferta_preview(html):
     data2 = extract_const(html, "DATA", occurrence=2)
     disp = {"soja": "Soja", "milho": "Milho", "algodao": "Algodão"}
     soja = crops["soja"]
-    h3_new = f"<h3>Oferta &amp; Demanda mundial ({soja['colDisplay'][soja['cur2']]})</h3>"
+    h3_new = f"<h3>Oferta e demanda mundial ({soja['colDisplay'][soja['cur2']]})</h3>"
 
     price_txt = {
         "soja": f"${fmt(data2['cbot_soja']['current'], 2)}/bu",
@@ -523,7 +518,7 @@ def _position_label(net, pct):
 def hedge_preview(html):
     d1 = extract_const(html, "DATA", occurrence=1)
     disp = {"soja": "Soja", "milho": "Milho", "algodao": "Algodão"}
-    h3_new = f"<h3>Posição de Hedge Funds (CFTC, {_fmt_iso_date(d1['soja']['current_date'])})</h3>"
+    h3_new = f"<h3>Fundos (CFTC, {_fmt_iso_date(d1['soja']['current_date'])})</h3>"
 
     cards = []
     sides = {}
@@ -599,7 +594,7 @@ def _price_card(label, unit, obj, prefix="", casas=2, limiar=0.005):
 
 def cambio_preview(html):
     d2 = extract_const(html, "DATA", occurrence=2)
-    h3_new = f"<h3>Contratos &amp; Câmbio ({_fmt_iso_date(d2['cbot_soja']['current_date'])})</h3>"
+    h3_new = f"<h3>Preços e câmbio ({_fmt_iso_date(d2['cbot_soja']['current_date'])})</h3>"
 
     soja_card = _price_card("CBOT Soja", "/bu", d2["cbot_soja"], prefix="$")
     milho_card = _price_card("CBOT Milho", "/bu", d2["cbot_milho"], prefix="$")
@@ -641,7 +636,7 @@ def cambio_preview(html):
     )
 
     strip_html = (
-        '<div class="status-strip" style="grid-template-columns:repeat(5,1fr);">\n'
+        '<div class="status-strip">\n'
         + "\n".join([soja_card, milho_card, usdbrl_card, ratio_card, cotton_card]) + "\n"
         + "    </div>"
     )
@@ -677,7 +672,7 @@ def apply_block_previews(html):
         html,
         "<!-- ===================== BLOCO 3 · OFERTA & DEMANDA ===================== -->",
         oferta_strip, oferta_note,
-        h3_pattern=re.compile(r"<h3>Oferta &amp; Demanda mundial \([^)]*\)</h3>"),
+        h3_pattern=re.compile(r"<h3>Oferta e demanda mundial \([^)]*\)</h3>"),
         h3_new=oferta_h3,
     )
 
@@ -686,7 +681,7 @@ def apply_block_previews(html):
         html,
         "<!-- ===================== BLOCO 4 · HEDGE FUNDS ===================== -->",
         hedge_strip, hedge_note,
-        h3_pattern=re.compile(r"<h3>Posição de Hedge Funds \(CFTC, [^)]*\)</h3>"),
+        h3_pattern=re.compile(r"<h3>Fundos \(CFTC, [^)]*\)</h3>"),
         h3_new=hedge_h3,
     )
 
@@ -695,7 +690,7 @@ def apply_block_previews(html):
         html,
         "<!-- ===================== BLOCO 5 · CONTRATOS & CÂMBIO ===================== -->",
         cambio_strip, cambio_note,
-        h3_pattern=re.compile(r"<h3>Contratos &amp; Câmbio \([^)]*\)</h3>"),
+        h3_pattern=re.compile(r"<h3>Preços e câmbio \([^)]*\)</h3>"),
         h3_new=cambio_h3,
     )
 
@@ -705,14 +700,13 @@ def apply_block_previews(html):
 def build_paragraphs(html):
     roni_cur, roni_class, roni_trend = roni_paragraph_bits(html)
     p1 = (
-        f"O pano de fundo climático segue sendo o dado mais estrutural do momento: o RONI (índice "
-        f"operacional da NOAA) marcou <b>{fmt(roni_cur['roni'], 2)}°C</b> em {roni_cur['season']}/{roni_cur['year']}, "
+        f"No clima, o RONI (índice da NOAA para El Niño e La Niña) marcou <b>{fmt(roni_cur['roni'], 2)}°C</b> em {roni_cur['season']}/{roni_cur['year']}, "
         f"<b>{roni_class}</b>, {roni_trend}. "
         f"{harvest_sentence(html)}"
     )
     p2 = world_balance_paragraph(html)
     p3 = fx_paragraph(html)
-    return [p1, p2, p3]
+    return [p3, p1, p2]  # preço e câmbio primeiro: é o que mexe na venda do produtor
 
 
 def apply_read_panel(html, paragraphs):
@@ -736,13 +730,13 @@ def apply_read_panel(html, paragraphs):
 
 def apply_updated_badge(html):
     now = datetime.now()
-    novo = f"{MESES_ABREV[now.month]}/{now.year}"
+    novo = f"{MESES_ABREV_MIN[now.month]}/{now.year}"
     pattern = re.compile(
-        r'(CONSOLIDADO DOS 5 BLOCOS<br>DADOS MAIS RECENTES: <b>)[^<]+(</b>)'
+        r'(Dados mais recentes: <b>)[^<]+(</b>)'
     )
     new_html, n = pattern.subn(lambda m: m.group(1) + novo + m.group(2), html, count=1)
     if n != 1:
-        raise RuntimeError("Não encontrei o selo 'DADOS MAIS RECENTES' pra atualizar.")
+        raise RuntimeError("Não encontrei o selo 'Dados mais recentes' pra atualizar.")
     return new_html
 
 
