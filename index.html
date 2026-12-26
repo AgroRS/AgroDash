@@ -964,27 +964,15 @@
   }
   .cta-text .cta-title{font-size:16px;font-weight:600;color:var(--foam);margin-bottom:4px;}
   .cta-text .cta-sub{font-size:13px;color:var(--foam-dim);max-width:560px;}
-  .cta-btn{
-    flex:none;
-    display:inline-block;
-    font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
-    font-weight:600;font-size:14.5px;letter-spacing:0.01em;
-    color:#0a1d2b;background:var(--coral);
-    padding:13px 22px;border-radius:5px;
-    text-decoration:none;white-space:nowrap;
-    box-shadow:0 0 0 1px var(--coral-dim), 0 6px 18px var(--coral-glow);
-    transition:filter 0.15s ease;
-  }
-  .cta-btn:hover{filter:brightness(1.08);}
   .free-badge{
     display:inline-block;font-family:inherit;font-size:12px;
     letter-spacing:0.06em;color:var(--teal);border:1px solid var(--teal-dim);
     background:var(--teal-glow);border-radius:3px;padding:3px 8px;margin-bottom:10px;
   }
   .block-nav .pill.locked{
-    color:var(--foam-dim);opacity:0.75;cursor:pointer;
+    color:var(--foam-dim);opacity:0.75;cursor:default;
   }
-  .block-nav .pill.locked:hover{opacity:1;color:var(--foam);border-color:var(--foam-dim);}
+  .block-nav .pill.locked:hover{color:var(--foam-dim);border-color:var(--line);}
 </style>
 <!-- base:inicio — aparência e formatação comuns ao painel e à amostra (build_amostra.py copia este trecho) -->
 <script>
@@ -1125,20 +1113,19 @@
   </p>
 
   <div class="block-nav">
-    <a class="pill locked" href="https://pay.kiwify.com.br/MxvMsLl">🔒 Resumo</a>
+    <span class="pill locked">🔒 Resumo</span>
     <span class="pill active">Clima</span>
-    <a class="pill locked" href="https://pay.kiwify.com.br/MxvMsLl">🔒 Lavouras</a>
-    <a class="pill locked" href="https://pay.kiwify.com.br/MxvMsLl">🔒 Oferta e demanda</a>
-    <a class="pill locked" href="https://pay.kiwify.com.br/MxvMsLl">🔒 Fundos</a>
-    <a class="pill locked" href="https://pay.kiwify.com.br/MxvMsLl">🔒 Preços e câmbio</a>
+    <span class="pill locked">🔒 Lavouras</span>
+    <span class="pill locked">🔒 Oferta e demanda</span>
+    <span class="pill locked">🔒 Fundos</span>
+    <span class="pill locked">🔒 Preços e câmbio</span>
   </div>
 
   <div class="cta-banner">
     <div class="cta-text">
       <div class="cta-title">Esta é só a página de Clima</div>
-      <div class="cta-sub">Assine para ver também o Resumo, Preços e câmbio, o mapa de chuva por praça, Lavouras, Oferta e demanda e Fundos.</div>
+      <div class="cta-sub">O painel completo tem também o Resumo, Preços e câmbio, o mapa de chuva por praça, Lavouras, Oferta e demanda e Fundos.</div>
     </div>
-    <a class="cta-btn" href="https://pay.kiwify.com.br/MxvMsLl">Assine para ver o painel completo →</a>
   </div>
 
 </div>
@@ -1276,13 +1263,6 @@
 
 </section>
 <div class="wrap">
-  <div class="cta-banner" style="margin-top:8px;">
-    <div class="cta-text">
-      <div class="cta-title">Gostou da página de Clima?</div>
-      <div class="cta-sub">O painel completo traz o Resumo e mais 4 páginas como esta, atualizadas automaticamente toda semana.</div>
-    </div>
-    <a class="cta-btn" href="https://pay.kiwify.com.br/MxvMsLl">Assine para ver o painel completo →</a>
-  </div>
 </div>
 
 <script>
