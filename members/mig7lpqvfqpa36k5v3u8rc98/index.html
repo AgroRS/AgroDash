@@ -1024,6 +1024,10 @@
   .panel .cap,.alert-badge,.peaks-table th,.impact-card .flag{letter-spacing:.01em;text-transform:none;}
   .crop-tab{font-size:14px;letter-spacing:0;}
   table.balance th,table.balance tr.section-head td{font-size:12px;letter-spacing:0;text-transform:none;}
+  /* nomes das linhas encostam na borda: sem margem por onde os números vazem ao deslizar */
+  .table-panel:has(table.balance){padding-left:0;}
+  table.balance td.rowlabel,table.balance th.rowlabel{padding-left:18px !important;z-index:1;}
+  table.balance td.rowlabel.indent{padding-left:30px !important;}
   table.balance td.delta-neg{color:#f07f7f;}
   table.balance td.delta-pos{color:#62c583;}
   footer{font-size:13px;margin-top:36px;}
@@ -1059,6 +1063,9 @@
     .min-max .delta{font-size:12px;}
     .read-panel p{font-size:15px;}
     .crop-tab{padding:10px 16px;}
+    table.balance td.rowlabel,table.balance th.rowlabel{padding-left:12px !important;width:112px !important;max-width:112px !important;}
+    table.balance td.rowlabel.indent{padding-left:20px !important;}
+    table.balance td.narrow-col,table.balance th.narrow-col{min-width:46px !important;max-width:46px !important;}
   }
 </style>
 <!-- base:fim -->
