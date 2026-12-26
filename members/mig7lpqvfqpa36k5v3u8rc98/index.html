@@ -1304,7 +1304,13 @@
       padding:5px 11px;border-radius:4px;cursor:pointer;transition:all .15s;
     }
     .praca-btn.on{border-color:var(--coral);color:var(--coral);background:var(--coral-glow);}
+    .praca-btn.praca-geo-btn{border-style:dashed;}
     #mapaClimaToggle{flex-wrap:wrap;row-gap:8px;}
+    #mapaClimaGeoStatus{
+      display:none;font-family:'Menlo',monospace;font-size:12px;color:var(--foam-dim);
+      padding:36px 14px;text-align:center;border:1px dashed var(--ocean-line);border-radius:6px;
+      line-height:1.6;
+    }
   </style>
   <h2 class="section-title" style="margin-top:38px;"><b>Mapa regional de chuva</b> — piloto</h2>
   <p class="section-sub">Chuva acumulada prevista pros próximos 7 dias, numa malha de pontos ao redor da praça (sem zoom livre). Fonte: Open-Meteo. Praças de referência: onde o Rabobank tem agência. Atualização semanal (o restante do bloco segue 3x/semana).</p>
@@ -1327,10 +1333,14 @@
         <button class="praca-btn" data-praca="uberlandia_mg">Uberlândia (MG)</button>
         <button class="praca-btn" data-praca="guarapuava_pr">Guarapuava (PR)</button>
         <button class="praca-btn" data-praca="brasilia_df">Brasília (DF)</button>
+        <button class="praca-btn praca-geo-btn" data-praca="meu_local">📍 Seu Local</button>
       </div>
     </div>
-    <img id="mapaClimaImg" src="mapas_clima/mapa_chuva_rio_verde_go.png" alt="Mapa regional de chuva acumulada prevista" style="width:100%;border-radius:6px;display:block;">
-    <div class="updated" style="margin-top:10px;font-size:9.5px;white-space:nowrap;">ATUALIZADO EM <b id="mapaClimaData">—</b><br>ACUMULADO PREVISTO NA MALHA: <b id="mapaClimaFaixa">—</b></div>
+    <div id="mapaClimaImgWrap">
+      <img id="mapaClimaImg" src="mapas_clima/mapa_chuva_rio_verde_go.png" alt="Mapa regional de chuva acumulada prevista" style="width:100%;border-radius:6px;display:block;">
+      <div class="updated" style="margin-top:10px;font-size:9.5px;white-space:nowrap;">ATUALIZADO EM <b id="mapaClimaData">—</b><br>ACUMULADO PREVISTO NA MALHA: <b id="mapaClimaFaixa">—</b></div>
+    </div>
+    <div id="mapaClimaGeoStatus"></div>
   </div>
 
   <div class="chart-panel">
@@ -2107,8 +2117,186 @@ renderTable('ninaTable','nina');
   const img = document.getElementById('mapaClimaImg');
   const dataEl = document.getElementById('mapaClimaData');
   const faixaEl = document.getElementById('mapaClimaFaixa');
+  const imgWrap = document.getElementById('mapaClimaImgWrap');
+  const geoStatusEl = document.getElementById('mapaClimaGeoStatus');
   const btns = document.querySelectorAll('#mapaClimaToggle .praca-btn');
   const MESES = ['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
+
+  // ---- "Seu Local": geolocalização + dados ao vivo (Open-Meteo direto do
+  // navegador) — sem mapa de satélite (esse é pré-renderizado no servidor
+  // só pras praças de referência fixas), mas com os mesmos gráficos.
+  const GEO_PRACA_ID = 'meu_local';
+  const OPEN_METEO_FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
+  const OPEN_METEO_ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive';
+  const GEO_DAILY_PAST_DAYS = 7, GEO_DAILY_FORECAST_DAYS = 7;
+  const GEO_HISTORICO_ANOS = 30;
+  const GEO_SAFRA_MES_INICIO = 9, GEO_SAFRA_DIA_INICIO = 15;
+
+  let geoCoords = null;
+  let geoDataLoaded = false;
+
+  function geoSafraInicio(hoje){
+    hoje = hoje || new Date();
+    const candidato = new Date(hoje.getFullYear(), GEO_SAFRA_MES_INICIO - 1, GEO_SAFRA_DIA_INICIO);
+    return hoje >= candidato ? candidato : new Date(hoje.getFullYear() - 1, GEO_SAFRA_MES_INICIO - 1, GEO_SAFRA_DIA_INICIO);
+  }
+  function geoISODate(d){
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  async function geoFetchJSON(url){
+    const resp = await fetch(url);
+    if(!resp.ok) throw new Error('HTTP ' + resp.status);
+    return resp.json();
+  }
+  function geoSemanaDaSafra(d, inicio){
+    return Math.floor(Math.round((d - inicio) / 86400000) / 7) + 1;
+  }
+  function geoBucketPorSemana(datasValores, inicio){
+    const buckets = {};
+    for(const [dISO, v] of datasValores){
+      if(v == null) continue;
+      const semana = geoSemanaDaSafra(new Date(dISO+'T00:00:00'), inicio);
+      buckets[semana] = (buckets[semana] || 0) + v;
+    }
+    Object.keys(buckets).forEach(k=> buckets[k] = Math.round(buckets[k]*10)/10);
+    return buckets;
+  }
+
+  async function geoFetchDailySeries(lat, lon){
+    const params = new URLSearchParams({
+      latitude: lat, longitude: lon, daily: 'precipitation_sum',
+      past_days: GEO_DAILY_PAST_DAYS, forecast_days: GEO_DAILY_FORECAST_DAYS,
+      timezone: 'America/Sao_Paulo',
+    });
+    const data = await geoFetchJSON(OPEN_METEO_FORECAST_URL + '?' + params.toString());
+    const dates = data.daily.time, vals = data.daily.precipitation_sum;
+    return dates.map((d, i) => ({
+      date: d,
+      mm: vals[i] == null ? null : Math.round(vals[i]*10)/10,
+      realizado: i < GEO_DAILY_PAST_DAYS,
+    }));
+  }
+
+  async function geoFetchSafraSemanal(lat, lon, inicio){
+    const hoje = new Date();
+    const paramsR = new URLSearchParams({
+      latitude: lat, longitude: lon, daily: 'precipitation_sum',
+      start_date: geoISODate(inicio), end_date: geoISODate(hoje),
+      timezone: 'America/Sao_Paulo',
+    });
+    const dataR = await geoFetchJSON(OPEN_METEO_ARCHIVE_URL + '?' + paramsR.toString());
+    const realizadoSerie = dataR.daily.time.map((d, i) => [d, dataR.daily.precipitation_sum[i]]);
+    const realizadoPorSemana = geoBucketPorSemana(realizadoSerie, inicio);
+
+    const paramsF = new URLSearchParams({
+      latitude: lat, longitude: lon, daily: 'precipitation_sum',
+      past_days: 0, forecast_days: 8,
+      timezone: 'America/Sao_Paulo',
+    });
+    const dataF = await geoFetchJSON(OPEN_METEO_FORECAST_URL + '?' + paramsF.toString());
+    const futuro = dataF.daily.time.slice(1).map((d, i) => [d, dataF.daily.precipitation_sum[i+1]]);
+    const projecaoPorSemana = geoBucketPorSemana(futuro, inicio);
+
+    const semanas = new Set([...Object.keys(realizadoPorSemana), ...Object.keys(projecaoPorSemana)]);
+    const out = {};
+    semanas.forEach(s=>{
+      out[s] = { realizado_mm: realizadoPorSemana[s] || 0, projecao_mm: projecaoPorSemana[s] || 0 };
+    });
+    return out;
+  }
+
+  async function geoComputeClimatologiaSemanal(lat, lon){
+    const ultimoAno = new Date().getFullYear() - 1;
+    const primeiroAno = ultimoAno - GEO_HISTORICO_ANOS + 1;
+    const inicioFetch = new Date(primeiroAno, GEO_SAFRA_MES_INICIO - 1, GEO_SAFRA_DIA_INICIO);
+    const fimFetch = new Date(ultimoAno + 1, GEO_SAFRA_MES_INICIO - 1, GEO_SAFRA_DIA_INICIO);
+    fimFetch.setDate(fimFetch.getDate() - 1);
+    const params = new URLSearchParams({
+      latitude: lat, longitude: lon, daily: 'precipitation_sum',
+      start_date: geoISODate(inicioFetch), end_date: geoISODate(fimFetch),
+      timezone: 'America/Sao_Paulo',
+    });
+    const data = await geoFetchJSON(OPEN_METEO_ARCHIVE_URL + '?' + params.toString());
+    const somaSemanaAno = {};
+    data.daily.time.forEach((dISO, i) => {
+      const v = data.daily.precipitation_sum[i];
+      if(v == null) return;
+      const d = new Date(dISO+'T00:00:00');
+      const mes = d.getMonth() + 1, dia = d.getDate();
+      const anoSafra = (mes > GEO_SAFRA_MES_INICIO || (mes === GEO_SAFRA_MES_INICIO && dia >= GEO_SAFRA_DIA_INICIO))
+        ? d.getFullYear() : d.getFullYear() - 1;
+      const inicioAno = new Date(anoSafra, GEO_SAFRA_MES_INICIO - 1, GEO_SAFRA_DIA_INICIO);
+      const semana = geoSemanaDaSafra(d, inicioAno);
+      const key = anoSafra + '_' + semana;
+      somaSemanaAno[key] = (somaSemanaAno[key] || 0) + v;
+    });
+    const porSemanaListas = {};
+    Object.keys(somaSemanaAno).forEach(key => {
+      const semana = key.split('_')[1];
+      (porSemanaListas[semana] = porSemanaListas[semana] || []).push(somaSemanaAno[key]);
+    });
+    const porSemana = {};
+    Object.keys(porSemanaListas).forEach(semana => {
+      const vals = porSemanaListas[semana];
+      porSemana[semana] = Math.round((vals.reduce((a,b)=>a+b, 0) / vals.length) * 10) / 10;
+    });
+    return { anos: GEO_HISTORICO_ANOS, periodo: `${primeiroAno}-${ultimoAno}`, por_semana: porSemana };
+  }
+
+  function geoObterCoords(){
+    return new Promise((resolve, reject)=>{
+      if(!navigator.geolocation){
+        reject(new Error('sem suporte a geolocalização'));
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        pos => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+        err => reject(err),
+        { timeout: 10000, maximumAge: 300000 },
+      );
+    });
+  }
+
+  async function carregarMeuLocal(){
+    imgWrap.style.display = 'none';
+    geoStatusEl.style.display = 'block';
+
+    if(geoDataLoaded){
+      geoStatusEl.textContent = `📍 Sua localização (lat ${geoCoords.lat.toFixed(2)}, lon ${geoCoords.lon.toFixed(2)}) — sem mapa de satélite fora das praças de referência.`;
+      renderSafraChart(GEO_PRACA_ID);
+      renderBarChart(GEO_PRACA_ID);
+      return;
+    }
+
+    geoStatusEl.textContent = 'Obtendo sua localização… (seu navegador vai pedir permissão)';
+    if(!geoCoords){
+      try{
+        geoCoords = await geoObterCoords();
+      } catch(err){
+        geoStatusEl.textContent = 'Não foi possível obter sua localização (permissão negada ou indisponível no dispositivo).';
+        return;
+      }
+    }
+
+    geoStatusEl.textContent = `Buscando dados de chuva pra lat ${geoCoords.lat.toFixed(2)}, lon ${geoCoords.lon.toFixed(2)}…`;
+    try{
+      const inicio = geoSafraInicio();
+      const [diaria, safra, climatologia] = await Promise.all([
+        geoFetchDailySeries(geoCoords.lat, geoCoords.lon),
+        geoFetchSafraSemanal(geoCoords.lat, geoCoords.lon, inicio),
+        geoComputeClimatologiaSemanal(geoCoords.lat, geoCoords.lon),
+      ]);
+      MAPA_CLIMA_DIARIO[GEO_PRACA_ID] = diaria;
+      MAPA_CLIMA_SAFRA.pracas[GEO_PRACA_ID] = safra;
+      MAPA_CLIMA_CLIMATOLOGIA[GEO_PRACA_ID] = climatologia;
+      geoDataLoaded = true;
+      geoStatusEl.textContent = `📍 Sua localização (lat ${geoCoords.lat.toFixed(2)}, lon ${geoCoords.lon.toFixed(2)}) — sem mapa de satélite fora das praças de referência.`;
+      renderSafraChart(GEO_PRACA_ID);
+      renderBarChart(GEO_PRACA_ID);
+    } catch(err){
+      geoStatusEl.textContent = 'Erro ao buscar dados de chuva pra sua localização. Tenta de novo mais tarde.';
+    }
+  }
 
   function fmtData(iso){
     if(!iso) return '—';
@@ -2230,6 +2418,12 @@ renderTable('ninaTable','nina');
   }
 
   function selecionarPraca(id){
+    if(id === GEO_PRACA_ID){
+      carregarMeuLocal();
+      return;
+    }
+    geoStatusEl.style.display = 'none';
+    imgWrap.style.display = '';
     img.src = 'mapas_clima/mapa_chuva_' + id + '.png';
     const meta = (typeof MAPA_CLIMA_META !== 'undefined' && MAPA_CLIMA_META.pracas) ? MAPA_CLIMA_META.pracas[id] : null;
     if(meta && meta.min_mm != null && meta.max_mm != null){
