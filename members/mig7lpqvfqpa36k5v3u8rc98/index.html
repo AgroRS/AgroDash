@@ -1067,6 +1067,8 @@
     table.balance td.rowlabel.indent{padding-left:20px !important;}
     table.balance td.narrow-col,table.balance th.narrow-col{min-width:46px !important;max-width:46px !important;}
   }
+  .em-reais{font-size:15px;font-weight:600;color:var(--foam);margin-top:4px;}
+  .stat-card .tecnico{font-size:11px;color:var(--foam-dim);opacity:.8;margin-top:6px;}
 </style>
 <!-- base:fim -->
 </head>
@@ -1111,11 +1113,13 @@
       <div class="stat-card">
         <div class="cap2">CBOT Soja</div>
         <div class="v2">$12,77<small>/bu</small></div>
+        <div class="em-reais">≈ R$ 159 por saca</div>
         <div class="delta up">▲ $0,05 vs. semana anterior</div>
       </div>
       <div class="stat-card">
         <div class="cap2">CBOT Milho</div>
         <div class="v2">$4,46<small>/bu</small></div>
+        <div class="em-reais">≈ R$ 60 por saca</div>
         <div class="delta up">▲ $0,05 vs. semana anterior</div>
       </div>
       <div class="stat-card">
@@ -1131,10 +1135,11 @@
       <div class="stat-card">
         <div class="cap2">ICE Algodão</div>
         <div class="v2">88,19<small>¢/lb</small></div>
+        <div class="em-reais">≈ R$ 165 por arroba</div>
         <div class="delta down">▼ 3,63 vs. semana anterior</div>
       </div>
     </div>
-    <p class="crop-note">Semana de <b>alta nos dois preços</b> em grãos (soja e milho), enquanto o <b>algodão caiu</b> — câmbio em R$ 5,66 por dólar.</p>
+    <p class="crop-note">Semana de <b>alta nos dois preços</b> em grãos (soja e milho), enquanto o <b>algodão caiu</b> — câmbio em R$ 5,66 por dólar. O valor em reais é a bolsa convertida pelo dólar, sem prêmio, frete e impostos: <b>não é o preço da sua praça</b>.</p>
   </div>
 
   <!-- ===================== BLOCO 1 · CLIMA ===================== -->
@@ -1241,27 +1246,27 @@
     </div>
     <div class="status-strip">
       <div class="stat-card">
-        <div class="cap2">Soja · Posição líquida</div>
+        <div class="cap2">Soja · Fundos apostam na alta</div>
         <div class="v2">142,7<small>mil contratos</small></div>
-        <div class="delta">Percentil 70 · comprados, acima do nível típico</div>
+        <div class="delta">Mais comprados que em 70% das semanas desde 2016</div>
       </div>
       <div class="stat-card">
-        <div class="cap2">Milho · Posição líquida</div>
+        <div class="cap2">Milho · Fundos apostam na queda</div>
         <div class="v2">−92,9<small>mil contratos</small></div>
-        <div class="delta">Percentil 16 · vendidos, abaixo do nível típico</div>
+        <div class="delta">Mais vendidos que em 84% das semanas desde 2016</div>
       </div>
       <div class="stat-card">
-        <div class="cap2">Algodão · Posição líquida</div>
+        <div class="cap2">Algodão · Fundos apostam na alta</div>
         <div class="v2">94,8<small>mil contratos</small></div>
-        <div class="delta">Percentil 82 · comprados, acima do nível típico</div>
+        <div class="delta">Mais comprados que em 82% das semanas desde 2016</div>
       </div>
       <div class="stat-card">
-        <div class="cap2">Leitura conjunta</div>
-        <div class="v2" style="font-size:16px;">Milho é o extremo</div>
-        <div class="delta">Fundos mais "esticados" no milho que nas outras duas culturas</div>
+        <div class="cap2">Destaque</div>
+        <div class="v2" style="font-size:18px;">Milho</div>
+        <div class="delta">É onde os fundos estão mais longe do normal</div>
       </div>
     </div>
-    <p class="crop-note">Soja e algodão em posição líquida <b>comprada</b> e milho em posição líquida <b>vendida</b>. O <b>milho</b> tem a posição mais distante do normal, frente à própria série de 10 anos.</p>
+    <p class="crop-note"><b>Por que importa:</b> quando os fundos estão muito vendidos, uma notícia de alta pode fazer o preço subir rápido, porque eles precisam recomprar. Muito comprados, vale o contrário. É uma tendência, não uma previsão.</p>
   </div>
 
   <footer>
@@ -1780,24 +1785,24 @@
   <div class="crop-section" data-crop="soja" style="display:block;">
     <p class="section-sub" id="b4_sub_soja"></p>
     <div class="status-strip" id="b4_statusStrip_soja"></div>
-    <h2 class="section-title"><b>Posição líquida</b> semanal — Non-Commercial (especuladores)</h2>
-    <p class="section-sub">Contratos futuros CBOT, líquido = posições compradas menos vendidas dos especuladores não-comerciais ("fundos"). Linha tracejada = média do período (últimos 10 anos).</p>
+    <h2 class="section-title"><b>Aposta dos fundos</b> semana a semana</h2>
+    <p class="section-sub">Acima de zero, os fundos apostam na alta; abaixo, na queda. A linha tracejada é a média dos últimos 10 anos. Termo técnico: posição líquida (Non-Commercial).</p>
     <div class="table-panel"><div style="position:relative;height:340px;"><canvas id="b4_chart_soja"></canvas></div></div>
   </div>
 
   <div class="crop-section" data-crop="milho" style="display:none;">
     <p class="section-sub" id="b4_sub_milho"></p>
     <div class="status-strip" id="b4_statusStrip_milho"></div>
-    <h2 class="section-title"><b>Posição líquida</b> semanal — Non-Commercial (especuladores)</h2>
-    <p class="section-sub">Contratos futuros CBOT, líquido = posições compradas menos vendidas dos especuladores não-comerciais ("fundos"). Linha tracejada = média do período (últimos 10 anos).</p>
+    <h2 class="section-title"><b>Aposta dos fundos</b> semana a semana</h2>
+    <p class="section-sub">Acima de zero, os fundos apostam na alta; abaixo, na queda. A linha tracejada é a média dos últimos 10 anos. Termo técnico: posição líquida (Non-Commercial).</p>
     <div class="table-panel"><div style="position:relative;height:340px;"><canvas id="b4_chart_milho"></canvas></div></div>
   </div>
 
   <div class="crop-section" data-crop="algodao" style="display:none;">
     <p class="section-sub" id="b4_sub_algodao"></p>
     <div class="status-strip" id="b4_statusStrip_algodao"></div>
-    <h2 class="section-title"><b>Posição líquida</b> semanal — Non-Commercial (especuladores)</h2>
-    <p class="section-sub">Contratos futuros ICE, líquido = posições compradas menos vendidas dos especuladores não-comerciais ("fundos"). Linha tracejada = média do período (últimos 10 anos).</p>
+    <h2 class="section-title"><b>Aposta dos fundos</b> semana a semana</h2>
+    <p class="section-sub">Acima de zero, os fundos apostam na alta; abaixo, na queda. A linha tracejada é a média dos últimos 10 anos. Termo técnico: posição líquida (Non-Commercial).</p>
     <div class="table-panel"><div style="position:relative;height:340px;"><canvas id="b4_chart_algodao"></canvas></div></div>
   </div>
 
@@ -3012,14 +3017,24 @@ function renderSub(key){
   const startFmt = mesAno(d.series[0].date);
   const dateFmt = dataCurta(d.current_date);
   document.getElementById('b4_sub_'+key).innerHTML =
-    `Posição líquida semanal dos especuladores não-comerciais ("fundos") em ${LABELS[key]} — ${d.series.length} semanas, ${startFmt} a ${dateFmt}. Fonte: CFTC Legacy Commitments of Traders (Futures Only).`;
+    `O que os fundos (especuladores) estão fazendo com ${{soja:'a soja',milho:'o milho',algodao:'o algodão'}[key]} na bolsa de ${key==='algodao'?'Nova York':'Chicago'}. Dado semanal, ${startFmt} a ${dateFmt}. Fonte: CFTC.`;
 }
 
 function renderStatusCards(key){
   const d = DATA[key];
   const el = document.getElementById('b4_statusStrip_'+key);
-  const dir = d.current >= 0 ? 'comprados' : 'vendidos';
-  const chDir = d.change >= 0 ? 'up' : 'down';
+  const lado = v => v >= 0 ? 'alta' : 'queda';
+  const saldo = v => v >= 0 ? 'a mais na compra' : 'a mais na venda';
+  const mil = v => nf(Math.abs(v)/1000,1) + ' mil';
+  const prev = d.current - d.change;
+  const virou = (prev >= 0) !== (d.current >= 0);
+  const maior = Math.abs(d.current) >= Math.abs(prev);
+  const semana = virou ? `Mudaram de lado: na semana anterior apostavam na ${lado(prev)}`
+    : `Aposta ${maior?'aumentou':'diminuiu'} ${mil(d.change)} na semana`;
+  // mesma regra de frase_frequencia() em generate_resumo.py
+  const pct = Math.round(d.percentile), comprado = d.current >= 0;
+  const freq = pct >= 50 ? pct : 100 - pct;
+  const comp = (comprado ? pct >= 50 : pct < 50) ? 'Mais' : 'Menos';
   const dateFmt = dataCurta(d.current_date);
   const minDateFmt = dataCurta(d.min_date);
   const maxDateFmt = dataCurta(d.max_date);
@@ -3027,30 +3042,34 @@ function renderStatusCards(key){
   const endYearFmt = new Date(d.current_date+'T00:00:00').getFullYear();
   el.innerHTML = `
     <div class="stat-card">
-      <div class="cap2">Posição líquida (${dateFmt})</div>
-      <div class="v2">${fmtNum(d.current)}<small> ${dir}</small></div>
-      <div class="delta ${chDir}">${d.change>=0?'▲':'▼'} ${fmtNum(Math.abs(d.change))} vs. semana anterior</div>
+      <div class="cap2">Fundos apostam na ${lado(d.current)} (${dateFmt})</div>
+      <div class="v2">${fmtNum(d.current)}</div>
+      <div class="delta">contratos ${saldo(d.current)}</div>
+      <div class="delta ${d.change>=0?'up':'down'}">${semana}</div>
+      <div class="tecnico">posição líquida</div>
     </div>
     <div class="stat-card">
-      <div class="cap2">Média histórica (${startYearFmt}–${endYearFmt})</div>
-      <div class="v2">${fmtNum(d.avg)}<small> contratos</small></div>
-      <div class="delta">desvio-padrão: ${fmtNum(d.sd)}</div>
+      <div class="cap2">O normal: aposta na ${lado(d.avg)}</div>
+      <div class="v2">${fmtNum(d.avg)}</div>
+      <div class="delta">contratos ${saldo(d.avg)}, na média de ${startYearFmt} a ${endYearFmt}</div>
+      <div class="tecnico">desvio-padrão: ${fmtNum(d.sd)}</div>
     </div>
     <div class="stat-card">
-      <div class="cap2">Percentil da posição atual</div>
-      <div class="v2">${nf(d.percentile)}<small>%</small></div>
-      <div class="cap-note">${nf(d.percentile)}% das ${d.series.length} semanas desde ${startYearFmt} tiveram os fundos MENOS comprados do que hoje (z-score: ${nf(d.zscore,2)})</div>
+      <div class="cap2">É comum?</div>
+      <div class="v2">${freq}%<small>das semanas</small></div>
+      <div class="delta">${comp} ${comprado?'comprados':'vendidos'} que em ${freq}% das semanas desde ${startYearFmt}</div>
+      <div class="tecnico">percentil ${nf(d.percentile)} · z-score ${nf(d.zscore,2)}</div>
     </div>
     <div class="stat-card">
-      <div class="cap2">Faixa histórica (mín · máx)</div>
+      <div class="cap2">Extremos desde ${startYearFmt}</div>
       <div class="min-max">
         <div>
           <div class="v2" style="font-size:15px;">${fmtNum(d.min)}</div>
-          <div class="delta">${minDateFmt}</div>
+          <div class="delta">maior aposta na queda<br>${minDateFmt}</div>
         </div>
         <div>
           <div class="v2" style="font-size:15px;">${fmtNum(d.max)}</div>
-          <div class="delta">${maxDateFmt}</div>
+          <div class="delta">maior aposta na alta<br>${maxDateFmt}</div>
         </div>
       </div>
     </div>
@@ -3070,7 +3089,7 @@ function renderChart(key){
       labels: labels,
       datasets: [
         {
-          label: 'Posição líquida (Non-Commercial)',
+          label: 'Aposta dos fundos',
           data: nets,
           borderColor: color,
           backgroundColor: color+'33',
@@ -3103,7 +3122,7 @@ function renderChart(key){
       scales: {
         x: { ticks: { color:'#9fb4bf', font:{size:11}, maxTicksLimit: 18 }, grid: { display:false } },
         y: { ticks: { color:'#9fb4bf', font:{size:11}, callback:(v)=>fmtNum(v) }, grid: { color:'rgba(30,69,96,0.3)' },
-          title: { display:true, text:'Contratos líquidos', color:'#9fb4bf', font:{size:11} } }
+          title: { display:true, text:'Contratos (compra − venda)', color:'#9fb4bf', font:{size:11} } }
       }
     }
   });
@@ -3134,26 +3153,33 @@ function fmtNum(n, dec){
 
 document.getElementById('b5_updatedDate').textContent = dataCurta(DATA.cbot_soja.current_date);
 document.getElementById('b5_sub_intro').innerHTML =
-  `Preços de fechamento semanal dos contratos futuros CBOT (soja e milho), ICE (algodão e petróleo Brent) e da taxa de câmbio USD/BRL — ${DATA.series.length} pontos, jan/21 a ${dataCurta(DATA.cbot_soja.current_date)}.`;
+  `Preços de fechamento semanal dos contratos futuros CBOT (soja e milho), ICE (algodão e petróleo Brent) e da taxa de câmbio USD/BRL — ${DATA.series.length} pontos, jan/21 a ${dataCurta(DATA.cbot_soja.current_date)}. O valor em reais é a bolsa convertida pelo dólar, sem prêmio, frete e impostos: <b>não é o preço da sua praça</b>.`;
 
 function renderStatusCards(){
   const s = DATA.cbot_soja, m = DATA.cbot_milho, fx = DATA.usdbrl, r = DATA.ratio, ct = DATA.cotton, br = DATA.brent;
   const el = document.getElementById('b5_statusStrip');
+  // mesmas conversões de generate_resumo.py: saca de 60 kg, arroba de 15 kg
+  const sacaSoja = s.current * 60/27.2155 * fx.current, sacaMilho = m.current * 60/25.4012 * fx.current;
+  const arroba = ct.current/100 * 15/0.45359237 * fx.current;
+  const reais = (v, un) => `<div class="em-reais">≈ R$ ${fmtNum(v,0)} por ${un}</div>`;
   const dirS = s.change>=0?'up':'down', dirM = m.change>=0?'up':'down', dirFx = fx.change>=0?'up':'down', dirCt = ct.change>=0?'up':'down', dirBr = br.change>=0?'up':'down';
   el.innerHTML = `
     <div class="stat-card">
       <div class="cap2">CBOT Soja (${dataCurta(s.current_date)})</div>
       <div class="v2">$${fmtNum(s.current)}<small>/bu</small></div>
+      ${reais(sacaSoja,'saca')}
       <div class="delta ${dirS}">${s.change>=0?'▲':'▼'} $${fmtNum(Math.abs(s.change))} vs. semana anterior</div>
     </div>
     <div class="stat-card">
       <div class="cap2">CBOT Milho (${dataCurta(m.current_date)})</div>
       <div class="v2">$${fmtNum(m.current)}<small>/bu</small></div>
+      ${reais(sacaMilho,'saca')}
       <div class="delta ${dirM}">${m.change>=0?'▲':'▼'} $${fmtNum(Math.abs(m.change))} vs. semana anterior</div>
     </div>
     <div class="stat-card">
       <div class="cap2">ICE Algodão (${dataCurta(ct.current_date)})</div>
       <div class="v2">${fmtNum(ct.current)}<small>¢/lb</small></div>
+      ${reais(arroba,'arroba')}
       <div class="delta ${dirCt}">${ct.change>=0?'▲':'▼'} ${fmtNum(Math.abs(ct.change))} vs. semana anterior</div>
     </div>
     <div class="stat-card">
