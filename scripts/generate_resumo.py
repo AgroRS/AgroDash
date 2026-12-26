@@ -324,52 +324,58 @@ def correlacao_estoque_preco(name, crop):
 
 
 def _correlacao_card(correl):
-    linhas = "<br>\n".join(f"          {d} ({pais}): {fmt(r, 2).replace('-', '−')}"
-                           for d, (pais, r) in correl.items())
+    linhas = "<br>\n".join(f"          {d} ({pais}): {fmt(r, 2).replace('-', '−')}" for d, (pais, r) in correl.items())
     return (
         '      <div class="stat-card">\n'
-        '        <div class="cap2">Ligação entre estoque e preço</div>\n'
+        '        <div class="cap2">Correlação preço x estoque final (r)</div>\n'
         '        <div class="delta" style="font-size:13px;color:var(--foam);margin-top:2px;line-height:1.9;">\n'
         f'{linhas}\n'
         '        </div>\n'
-        '        <div class="delta">Quanto mais perto de −1, mais o estoque alto derruba o preço</div>\n'
         '      </div>'
     )
 
 
-def _crop_world_card(crop_disp, w):
+def _crop_world_card(crop_disp, w, price_txt):
     status = balanco_status(w)
     stock_pct = w["end"] / w["cons"] * 100
-    prod, cons = fmt_mt(w["prod"]), fmt_mt(w["cons"])
     if status == "equilibrado":
-        delta_txt, cls = f"Produz {prod} e consome {cons}", ""
+        delta_txt = f"Equilibrado: prod. {fmt_mt(w['prod'])} Mt ≈ cons. {fmt_mt(w['cons'])} Mt · {price_txt}"
+        cls = ""
     elif status == "déficit":
-        delta_txt, cls = f"Consome {cons} e produz só {prod}", "down"
+        delta_txt = f"Déficit: prod. {fmt_mt(w['prod'])} Mt &lt; cons. {fmt_mt(w['cons'])} Mt · {price_txt}"
+        cls = "down"
     else:
-        delta_txt, cls = f"Produz {prod} e consome só {cons}", "up"
+        delta_txt = f"Superávit: prod. {fmt_mt(w['prod'])} Mt &gt; cons. {fmt_mt(w['cons'])} Mt · {price_txt}"
+        cls = "up"
     cls_attr = f" {cls}" if cls else ""
     return (
         '      <div class="stat-card">\n'
-        f'        <div class="cap2">{crop_disp} · Estoque mundial</div>\n'
-        f'        <div class="v2">{fmt(stock_pct)}<small>% do consumo</small></div>\n'
-        f'        <div class="delta" style="color:var(--foam);">Dá para cerca de {fmt(stock_pct * 3.65, 0)} dias</div>\n'
-        f'        <div class="delta{cls_attr}">{delta_txt} milhões de t</div>\n'
+        f'        <div class="cap2">{crop_disp} · Estoque final / Consumo</div>\n'
+        f'        <div class="v2">{fmt(stock_pct)}<small>%</small></div>\n'
+        f'        <div class="delta{cls_attr}">{delta_txt}</div>\n'
         '      </div>'
     )
 
 
 def oferta_preview(html):
     crops = extract_const(html, "CROPS")
+    data2 = extract_const(html, "DATA", occurrence=2)
     disp = {"soja": "Soja", "milho": "Milho", "algodao": "Algodão"}
     soja = crops["soja"]
     h3_new = f"<h3>Oferta e demanda mundial ({soja['colDisplay'][soja['cur2']]})</h3>"
+
+    price_txt = {
+        "soja": f"${fmt(data2['cbot_soja']['current'], 2)}/bu",
+        "milho": f"${fmt(data2['cbot_milho']['current'], 2)}/bu",
+        "algodao": f"{fmt(data2['cotton']['current'], 1)}¢/lb",
+    }
 
     correl = {disp[n]: correlacao_estoque_preco(n, crops[n]) for n in disp}
     status = {}
     cards = []
     for name in ("soja", "milho", "algodao"):
         w = crops[name]["world"][crops[name]["cur2"]]
-        cards.append(_crop_world_card(disp[name], w))
+        cards.append(_crop_world_card(disp[name], w, price_txt[name]))
         status[name] = balanco_status(w)
 
     strip_html = (
@@ -401,11 +407,11 @@ def oferta_preview(html):
         bits.append(f"{join_pt(equilibrado)} {v1} <b>{adj}</b> (produção próxima do consumo)")
     if superavit:
         v1 = plural_verb(superavit, "fecha", "fecham")
-        v2 = plural_verb(superavit, "consome", "consomem")
-        bits.append(f"{join_pt(superavit)} {v1} a safra <b>produzindo mais do que {v2}</b>")
+        bits.append(f"{join_pt(superavit)} {v1} em <b>superávit</b> de produção vs. consumo")
     sentence = ". ".join(b[0].upper() + b[1:] for b in bits) + "."
     if all(r < 0 for _, r in correl.values()):
-        correl_txt = (" Nas três culturas, <b>quanto maior o estoque, menor tende a ser o preço</b>, e vice-versa.")
+        correl_txt = (" As correlações preço x estoque seguem <b>negativas</b> nas três culturas: quanto maior o "
+                      "estoque final, menor tende a ser o preço — e vice-versa.")
     else:
         correl_txt = ""
     note_html = (
