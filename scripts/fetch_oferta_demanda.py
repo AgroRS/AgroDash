@@ -188,8 +188,9 @@ def parse_wasde_price(text: str, crop: str):
     da cultura (colunas: 2 safras, mês anterior, mês atual)."""
     title, low, high = WASDE_PRICE[crop]
     start = text.index(title)
-    line_start = text.index("Avg. Farm Price", start)
-    chunk = " ".join(text[line_start:].split("\n")[:2])
+    # o espaçamento do rótulo varia entre tabelas ("Avg.FarmPrice ($/bu)")
+    row = re.search(r"Avg\.\s*Farm\s*Price[^\n]*", text[start:start + 4000])
+    chunk = row.group(0) if row else ""
     values = [float(v) for v in re.findall(r"(?<![\d/])\d+\.\d+", chunk)][:4]
     if len(values) != 4 or not all(low <= v <= high for v in values):
         raise RuntimeError(f"WASDE: preço de {crop} não reconhecido em {chunk!r}")
