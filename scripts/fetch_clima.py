@@ -47,6 +47,10 @@ from inject_utils import load_html, save_html, replace_const, extract_const
 NOAA_URL = "https://www.cpc.ncep.noaa.gov/data/indices/RONI.ascii.txt"
 # chance oficial de cada força nos próximos 9 trimestres; sai na 2ª quinta-feira do mês
 NOAA_PROB_URL = "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/roni/strengths/"
+# do boletim em texto só usamos as datas (a de emissão e a do próximo)
+NOAA_BOLETIM_URL = "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_advisory/ensodisc.shtml"
+MESES_EN = ["January", "February", "March", "April", "May", "June", "July", "August",
+            "September", "October", "November", "December"]
 
 SEASON_TO_MONTH = {
     "DJF": 1, "JFM": 2, "FMA": 3, "MAM": 4, "AMJ": 5, "MJJ": 6,
@@ -130,8 +134,7 @@ def parse_probabilidades(pagina: str) -> dict:
     m = re.search(r"for ([A-Z][a-z]+) (\d{4})", legenda)
     if not m:
         raise ValueError(f"tabela de probabilidades não reconhecida: {legenda!r}")
-    mes = ["January", "February", "March", "April", "May", "June", "July", "August",
-           "September", "October", "November", "December"].index(m.group(1)) + 1
+    mes = MESES_EN.index(m.group(1)) + 1
     ano = int(m.group(2))
 
     limites = [re.sub(r"[^\d.]+", " ", th.get_text()).split() for th in tabela.find_all("th", scope="col")[1:]]
@@ -184,6 +187,24 @@ def projecao(prob: dict, real: list) -> list:
              "roni": round(v, 2), "forecast": True} for p, v in sorted(pontos.items())]
 
 
+def parse_datas_boletim(pagina: str) -> dict:
+    texto = " ".join(BeautifulSoup(pagina, "html.parser").get_text(" ").split())
+    dia = r"(\d{1,2}) (" + "|".join(MESES_EN) + r") (\d{4})"
+    iso = lambda m: f"{m.group(3)}-{MESES_EN.index(m.group(2)) + 1:02d}-{int(m.group(1)):02d}" if m else None
+    return {"emissao": iso(re.search(r"issued by CLIMATE PREDICTION CENTER\S* " + dia, texto)),
+            "proxima": iso(re.search(r"scheduled for " + dia, texto))}
+
+
+def fetch_datas_boletim() -> dict:
+    try:
+        resp = requests.get(NOAA_BOLETIM_URL, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
+        resp.raise_for_status()
+        return parse_datas_boletim(resp.text)
+    except Exception as e:
+        print(f"[clima] datas do boletim indisponíveis: {e}")
+        return {}
+
+
 def fetch_probabilidades() -> dict:
     resp = requests.get(NOAA_PROB_URL, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
     resp.raise_for_status()
@@ -200,7 +221,7 @@ def update_html(html_path: str) -> str:
     try:
         prob = fetch_probabilidades()
         futuros = projecao(prob, real_data)
-        html = replace_const(html, "ENSO_PROB", prob)
+        html = replace_const(html, "ENSO_PROB", {**prob, **fetch_datas_boletim()})
         print(f"[clima] chances por força: boletim {prob['boletim']}")
     except Exception as e:
         print(f"[clima] chances por força FALHOU (mantém as anteriores): {e}")
