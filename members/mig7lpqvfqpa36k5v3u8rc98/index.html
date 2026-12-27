@@ -1708,7 +1708,7 @@
   </div>
 
   <h2 class="section-title" style="margin-top:30px;"><b>Produção, consumo</b> e preço — existe correlação?</h2>
-  <p class="section-sub">Superávit ou déficit mundial (produção menos consumo, eixo esquerdo) contra o preço médio recebido pelo produtor americano na safra (eixo direito), que não é a cotação de Chicago ou Nova York. Linha cheia = preço real; tracejada = projeção do USDA para a safra <span class="b3-safra"></span>, no relatório anterior e no atual. Barra verde = safra produziu mais do que o mundo consumiu; barra vermelha = consumo superou a produção.</p>
+  <p class="section-sub">Barras: produção menos consumo no mundo (verde sobra, vermelho falta). Linha: preço médio recebido pelo produtor americano, que não é a cotação da bolsa. Linha cheia = preço real; tracejada = projeção do USDA para <span class="b3-projecao"></span>.</p>
   <div class="table-panel" style="padding:18px;">
     <div style="position:relative;height:340px;"><canvas id="b3_chartProdCons_soja"></canvas></div>
   </div>
@@ -1739,7 +1739,7 @@
   </div>
 
   <h2 class="section-title" style="margin-top:30px;"><b>Produção, consumo</b> e preço — existe correlação?</h2>
-  <p class="section-sub">Superávit ou déficit mundial (produção menos consumo, eixo esquerdo) contra o preço médio recebido pelo produtor americano na safra (eixo direito), que não é a cotação de Chicago ou Nova York. Linha cheia = preço real; tracejada = projeção do USDA para a safra <span class="b3-safra"></span>, no relatório anterior e no atual. Barra verde = safra produziu mais do que o mundo consumiu; barra vermelha = consumo superou a produção.</p>
+  <p class="section-sub">Barras: produção menos consumo no mundo (verde sobra, vermelho falta). Linha: preço médio recebido pelo produtor americano, que não é a cotação da bolsa. Linha cheia = preço real; tracejada = projeção do USDA para <span class="b3-projecao"></span>.</p>
   <div class="table-panel" style="padding:18px;">
     <div style="position:relative;height:340px;"><canvas id="b3_chartProdCons_milho"></canvas></div>
   </div>
@@ -1770,7 +1770,7 @@
   </div>
 
   <h2 class="section-title" style="margin-top:30px;"><b>Produção, consumo</b> e preço — existe correlação?</h2>
-  <p class="section-sub">Superávit ou déficit mundial (produção menos consumo, eixo esquerdo) contra o preço médio recebido pelo produtor americano na safra (eixo direito), que não é a cotação de Chicago ou Nova York. Linha cheia = preço real; tracejada = projeção do USDA para a safra <span class="b3-safra"></span>, no relatório anterior e no atual. Barra verde = safra produziu mais do que o mundo consumiu; barra vermelha = consumo superou a produção.</p>
+  <p class="section-sub">Barras: produção menos consumo no mundo (verde sobra, vermelho falta). Linha: preço médio recebido pelo produtor americano, que não é a cotação da bolsa. Linha cheia = preço real; tracejada = projeção do USDA para <span class="b3-projecao"></span>.</p>
   <div class="table-panel" style="padding:18px;">
     <div style="position:relative;height:340px;"><canvas id="b3_chartProdCons_algodao"></canvas></div>
   </div>
@@ -3087,7 +3087,12 @@ function renderCharts(key){
 }
 
 document.getElementById('b3_safra').textContent = CROPS.soja.season;
-document.querySelectorAll('.b3-safra').forEach(e=> e.textContent = CROPS.soja.season);
+{
+  // safra nova só tem um relatório no primeiro mês: aí aparece uma data só
+  const c = CROPS.soja, rel = [c.cur, c.cur2].filter(Boolean).map(k=> c.colDisplay[k].toLowerCase());
+  const txt = `${c.season} (${rel.length > 1 ? 'relatórios' : 'relatório'} de ${rel.join(' e ')})`;
+  document.querySelectorAll('.b3-projecao').forEach(e=> e.textContent = txt);
+}
 document.getElementById('b3_relatorio').textContent = CROPS.soja.colDisplay[CROPS.soja.cur2].toLowerCase();
 
 Object.keys(CROPS).forEach(key=>{
