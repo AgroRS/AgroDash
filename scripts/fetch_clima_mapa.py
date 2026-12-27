@@ -6,13 +6,11 @@ malha fixa de pontos ao redor da cidade de referência (sem pan/zoom
 interativo — decisão tomada com o usuário depois de confirmar que o
 mapa oficial do INMET não aceita embed, ver commits anteriores).
 
-Fonte de dado: Open-Meteo (https://open-meteo.com), gratuita e sem
-chave. NÃO é o GRIB bruto do INMET/CPTEC — testamos e o acesso público
-a isso está fechado hoje (FTP do INMET exige login; o único caminho
-HTTP do CPTEC encontrado em pesquisa, Eta15km/embrapa, devolve 404).
-Open-Meteo reempacota modelos internacionais (ECMWF/GFS/ICON etc.) por
-ponto lat/lon; aqui simulamos a visão espacial consultando uma malha de
-pontos em vez de um único ponto por cidade.
+Previsão: Open-Meteo (https://open-meteo.com), gratuita e sem chave;
+simulamos a visão espacial consultando uma malha de pontos em volta da
+cidade. Chuva já ocorrida (gráficos e bloco da safra): MERGE, do INPE, em
+fetch_chuva_merge.py. A opção "Usar minha localização" busca tudo no
+Open-Meteo, direto do navegador.
 
 Limite físico, não só de fonte: habilidade de previsão cai muito depois
 de ~7-10 dias — por isso o acumulado é sobre os próximos 7 dias, não 15.
@@ -20,7 +18,6 @@ de ~7-10 dias — por isso o acumulado é sobre os próximos 7 dias, não 15.
 Uso:
     python scripts/fetch_clima_mapa.py [dir_de_saida]
 """
-import calendar
 import json
 import math
 import os
@@ -34,6 +31,7 @@ import contextily as cx
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fetch_chuva_merge as merge  # noqa: E402
 from inject_utils import load_html, save_html, replace_const, extract_const  # noqa: E402
 import matplotlib
 matplotlib.use("Agg")
@@ -51,7 +49,6 @@ SMOOTH_SIGMA = 6     # desvio padrão do suavizador gaussiano, em "pixels" da ma
 SATELLITE_SOURCE = cx.providers.Esri.WorldImagery
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
-ARCHIVE_API_URL = "https://archive-api.open-meteo.com/v1/archive"  # ERA5, grátis, sem chave, desde 1940
 
 MESH_N = 5        # pontos por lado (5x5 = 25 pontos por praça)
 MESH_STEP = 0.4   # graus entre pontos (~44 km)
@@ -108,34 +105,34 @@ DAILY_PAST_DAYS = 7      # histórico já realizado (dias antes de hoje)
 DAILY_FORECAST_DAYS = 7  # projeção (hoje + próximos dias)
 
 
-def fetch_daily_series(lat, lon, past_days=DAILY_PAST_DAYS, forecast_days=DAILY_FORECAST_DAYS):
-    """
-    Série diária de chuva (mm) num único ponto — pro gráfico de barras
-    histórico+projeção (não usa a malha, que é só pro mapa espacial).
-    Open-Meteo marca os `past_days` dias antes de hoje como observado
-    (realizado); hoje em diante é modelo/previsão (projeção).
-    """
+def fetch_previsao(lat, lon):
+    """{date: mm} previstos para hoje e os próximos 7 dias num ponto."""
     params = {
         "latitude": lat,
         "longitude": lon,
         "daily": "precipitation_sum",
-        "past_days": past_days,
-        "forecast_days": forecast_days,
+        "forecast_days": 8,
         "timezone": "America/Sao_Paulo",
     }
     url = OPEN_METEO_URL + "?" + urllib.parse.urlencode(params)
     with urllib.request.urlopen(url, timeout=30) as resp:
-        data = json.loads(resp.read())
-    dates = data["daily"]["time"]
-    vals = data["daily"]["precipitation_sum"]
-    series = []
-    for i, (d, v) in enumerate(zip(dates, vals)):
-        series.append({
-            "date": d,
-            "mm": None if v is None else round(v, 1),
-            "realizado": i < past_days,
-        })
-    return series
+        data = json.loads(resp.read())["daily"]
+    return {date.fromisoformat(d): v for d, v in zip(data["time"], data["precipitation_sum"]) if v is not None}
+
+
+def serie_diaria(medido, previsto):
+    """
+    Barras do gráfico diário: 7 dias já ocorridos e 7 de projeção. Dia que o
+    INPE já mediu entra como realizado; dia passado sem medição fica vazio.
+    """
+    hoje = min(previsto)
+    out = []
+    for i in range(-DAILY_PAST_DAYS, DAILY_FORECAST_DAYS):
+        d = hoje + timedelta(i)
+        realizado = d in medido or i < 0
+        mm = medido.get(d) if realizado else previsto.get(d)
+        out.append({"date": d.isoformat(), "mm": None if mm is None else round(mm, 1), "realizado": realizado})
+    return out
 
 
 def accumulated_precip(point_data):
@@ -143,16 +140,8 @@ def accumulated_precip(point_data):
     return sum(v for v in vals if v is not None)
 
 
-# ---- comparação com a safra: acumulado mensal vs. média histórica ----
-#
-# A API de previsão (api.open-meteo.com) só cobre uns 92 dias de passado
-# (past_days), insuficiente pra cobrir a safra inteira (set→mai, 7-8
-# meses). Pra isso usamos a Historical Weather API do Open-Meteo
-# (archive-api.open-meteo.com, reanálise ERA5 + blend com modelo recente
-# pros últimos dias — testamos e não tem atraso perceptível até "hoje").
+# ---- comparação com a safra: acumulado semanal vs. média das safras ----
 
-HISTORICO_ANOS = 30               # janela da "normal climatológica" (padrão OMM)
-HISTORICO_RECALCULO_DIAS = 300    # não recalcula os 30 anos a toda rodada; só ~1x/ano
 SAFRA_MES_INICIO = 9              # safra começa em 15/set
 SAFRA_DIA_INICIO = 15
 
@@ -164,62 +153,6 @@ def safra_inicio(hoje=None):
     if hoje >= candidato:
         return candidato
     return date(hoje.year - 1, SAFRA_MES_INICIO, SAFRA_DIA_INICIO)
-
-
-def _fetch_archive_series(lat, lon, start_date, end_date):
-    params = {
-        "latitude": lat,
-        "longitude": lon,
-        "daily": "precipitation_sum",
-        "start_date": start_date.isoformat(),
-        "end_date": end_date.isoformat(),
-        "timezone": "America/Sao_Paulo",
-    }
-    url = ARCHIVE_API_URL + "?" + urllib.parse.urlencode(params)
-    with urllib.request.urlopen(url, timeout=60) as resp:
-        data = json.loads(resp.read())
-    return list(zip(data["daily"]["time"], data["daily"]["precipitation_sum"]))
-
-
-def compute_climatologia_semanal(lat, lon, anos=HISTORICO_ANOS, ultimo_ano=None):
-    """
-    Média histórica de chuva por semana-da-safra (semana 1 = 15-21/set,
-    semana 2 = 22-28/set, ...), usando os últimos `anos` anos completos.
-    Cada ano histórico usa o SEU PRÓPRIO 15/set como referência da semana 1
-    (não é semana-do-ano-calendário) — assim a safra de cada ano fica
-    alinhada, mesmo cruzando a virada do ano. Um request só cobre o
-    período inteiro (testado: 30 anos ~210KB, ~1s).
-    """
-    ultimo_ano = ultimo_ano or (date.today().year - 1)
-    primeiro_ano = ultimo_ano - anos + 1
-    # busca de 15/set do primeiro ano até ~1 ano de safra depois do último,
-    # pra cobrir uma safra inteira (set→ago) de cada um dos `anos` anos.
-    serie = _fetch_archive_series(
-        lat, lon,
-        date(primeiro_ano, SAFRA_MES_INICIO, SAFRA_DIA_INICIO),
-        date(ultimo_ano + 1, SAFRA_MES_INICIO, SAFRA_DIA_INICIO) - timedelta(days=1),
-    )
-    soma_semana_ano = {}  # {(ano_safra, semana): total_mm}
-    for d, v in serie:
-        if v is None:
-            continue
-        dt = date.fromisoformat(d)
-        ano_safra = dt.year if (dt.month, dt.day) >= (SAFRA_MES_INICIO, SAFRA_DIA_INICIO) else dt.year - 1
-        semana = (dt - date(ano_safra, SAFRA_MES_INICIO, SAFRA_DIA_INICIO)).days // 7 + 1
-        chave = (ano_safra, semana)
-        soma_semana_ano[chave] = soma_semana_ano.get(chave, 0.0) + v
-    anos_safra = range(primeiro_ano, ultimo_ano + 1)
-    max_semana = max((s for (_, s) in soma_semana_ano), default=0)
-    por_semana = {}
-    for semana in range(1, max_semana + 1):
-        valores = [soma_semana_ano[(a, semana)] for a in anos_safra if (a, semana) in soma_semana_ano]
-        por_semana[str(semana)] = round(sum(valores) / len(valores), 1) if valores else None
-    return {
-        "anos": anos,
-        "periodo": f"{primeiro_ano}-{ultimo_ano}",
-        "calculado_em": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "por_semana": por_semana,
-    }
 
 
 def _semana_da_safra(d, inicio):
@@ -238,37 +171,17 @@ def _bucket_por_semana(serie_datas_valores, inicio):
     return {k: round(v, 1) for k, v in buckets.items()}
 
 
-def fetch_safra_semanal(lat, lon, inicio):
+def safra_semanal(medido, previsto, inicio):
     """
-    Acumulado semanal da safra vigente: realizado (archive API, inicio→hoje)
-    + projeção (forecast API, próximos 7 dias, sem contar hoje de novo).
+    Acumulado por semana da safra vigente: medido (INPE) + projeção dos dias
+    que ainda não têm medição.
     Retorna {semana_num (str): {'realizado_mm':.., 'projecao_mm':..}}.
     """
-    hoje = date.today()
-    realizado_serie = _fetch_archive_series(lat, lon, inicio, hoje)
-    realizado_por_semana = _bucket_por_semana(realizado_serie, inicio)
-
-    params = {
-        "latitude": lat,
-        "longitude": lon,
-        "daily": "precipitation_sum",
-        "past_days": 0,
-        "forecast_days": 8,  # hoje + 7; descarta índice 0 (hoje já contado acima)
-        "timezone": "America/Sao_Paulo",
-    }
-    url = OPEN_METEO_URL + "?" + urllib.parse.urlencode(params)
-    with urllib.request.urlopen(url, timeout=30) as resp:
-        fdata = json.loads(resp.read())
-    futuro = list(zip(fdata["daily"]["time"], fdata["daily"]["precipitation_sum"]))[1:]
-    projecao_por_semana = _bucket_por_semana(futuro, inicio)
-
-    semanas = sorted(set(realizado_por_semana) | set(projecao_por_semana))
+    realizado = _bucket_por_semana([(d.isoformat(), v) for d, v in medido.items() if d >= inicio], inicio)
+    projecao = _bucket_por_semana([(d.isoformat(), v) for d, v in previsto.items() if d not in medido], inicio)
     return {
-        str(s): {
-            "realizado_mm": realizado_por_semana.get(s, 0.0),
-            "projecao_mm": projecao_por_semana.get(s, 0.0),
-        }
-        for s in semanas
+        str(s): {"realizado_mm": realizado.get(s, 0.0), "projecao_mm": projecao.get(s, 0.0)}
+        for s in sorted(set(realizado) | set(projecao))
     }
 
 
@@ -415,10 +328,11 @@ def render_map(praca, lats, lons, accum_mm, out_path, background="satellite"):
             bbox=dict(facecolor="black", alpha=0.4, pad=1, linewidth=0),
         )
     fig.suptitle(
-        f"{praca['nome']} — chuva prevista em {FORECAST_DAYS} dias (mm)",
+        f"Chuva prevista em {FORECAST_DAYS} dias (mm)",
         fontsize=11, color=COR_TEXTO, x=(map_left + map_right) / 2, y=1 - (TITLE_IN * 0.35) / fig_h_in,
     )
-    fig.savefig(out_path, facecolor=COR_FUNDO)
+    # JPG: a imagem de satélite pesa ~8x menos que em PNG, e o mapa muda a cada rodada
+    fig.savefig(out_path, facecolor=COR_FUNDO, pil_kwargs={"quality": 82, "optimize": True})
     plt.close(fig)
 
 
@@ -429,17 +343,17 @@ def generate_maps(out_dir, background="satellite", attempts=3):
     """
     Cada praça é isolada: timeout/erro transitório (comum na busca dos
     tiles de satélite, que faz várias requisições pequenas) não deve
-    derrubar as outras 4. Tenta algumas vezes por praça antes de desistir
+    derrubar as outras. Tenta algumas vezes por praça antes de desistir
     dela; só levanta erro pro chamador se NENHUMA praça gerou mapa.
 
     Retorna {praca_id: {"min_mm":..., "max_mm":...}} só das que deram certo
-    (uma praça que falhou simplesmente não entra no dict — o PNG antigo
+    (uma praça que falhou simplesmente não entra no dict — a imagem antiga
     dela, se existir, fica como estava).
     """
     os.makedirs(out_dir, exist_ok=True)
     results = {}
     for praca in PRACAS:
-        out_path = os.path.join(out_dir, f"mapa_chuva_{praca['id']}.png")
+        out_path = os.path.join(out_dir, f"mapa_chuva_{praca['id']}.jpg")
         last_err = None
         for attempt in range(1, attempts + 1):
             try:
@@ -460,34 +374,8 @@ def generate_maps(out_dir, background="satellite", attempts=3):
             print(f"[{praca['nome']}] FALHOU (mapa anterior, se existir, foi mantido): {last_err}")
 
     if not results:
-        raise RuntimeError("nenhuma das 5 praças gerou mapa — ver erros acima")
+        raise RuntimeError("nenhuma das praças gerou mapa — ver erros acima")
     return results
-
-
-WEEKLY_WEEKDAY = 0  # 0 = segunda-feira (UTC)
-
-
-def _deve_rodar_hoje():
-    """
-    Cadência própria desse fetcher: 1x/semana (não 3x/semana como o
-    resto do pipeline), porque as imagens com satélite pesam ~10x mais
-    que os dados em texto/JSON dos outros blocos — rodar só 1x/semana
-    reduz o crescimento do histórico do git.
-    Disparo manual (workflow_dispatch) ignora a cadência, pra facilitar teste.
-    """
-    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
-        return True
-    return datetime.now(timezone.utc).weekday() == WEEKLY_WEEKDAY
-
-
-def _climatologia_esta_velha(entrada):
-    if entrada is None:
-        return True
-    try:
-        calc_em = datetime.strptime(entrada["calculado_em"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-    except (KeyError, ValueError):
-        return True
-    return (datetime.now(timezone.utc) - calc_em).days >= HISTORICO_RECALCULO_DIAS
 
 
 def _com_retry(fn, tentativas=3, espera_base=5):
@@ -513,54 +401,39 @@ def update_html(html_path):
     safra["inicio"] = inicio_safra.isoformat()
     safra.setdefault("pracas", {})
 
-    # série diária (histórico + projeção) é leve — só JSON, não imagem —
-    # então roda toda vez (mesma cadência 3x/semana do resto do pipeline),
-    # mesmo quando o mapa (pesado) não roda nesse dia.
-    for praca in PRACAS:
-        try:
-            diario[praca["id"]] = _com_retry(lambda p=praca: fetch_daily_series(p["lat"], p["lon"]))
-        except Exception as e:
-            print(f"[{praca['nome']}] série diária FALHOU (mantém a anterior): {e}")
+    try:
+        dias = merge.atualizar(PRACAS)
+        chuva = merge.resumo(dias, PRACAS)
+    except Exception as e:
+        dias = None
+        print(f"[mapa_clima] chuva do INPE FALHOU (mantém gráficos e bloco da safra anteriores): {e}")
 
-        # climatologia de 30 anos é um request pesado e não muda de uma
-        # rodada pra outra — só recalcula se faltando ou velha. Com 15
-        # praças em sequência, dá pra bater rate limit do Open-Meteo —
-        # por isso o retry com backoff e uma pausa curta entre praças.
-        if _climatologia_esta_velha(climatologia.get(praca["id"])):
-            try:
-                climatologia[praca["id"]] = _com_retry(
-                    lambda p=praca: compute_climatologia_semanal(p["lat"], p["lon"]), tentativas=4, espera_base=10
-                )
-                print(f"[{praca['nome']}] climatologia de {HISTORICO_ANOS} anos (re)calculada")
-            except Exception as e:
-                print(f"[{praca['nome']}] climatologia FALHOU (mantém a anterior, se houver): {e}")
-            time.sleep(3)
-
-        # acumulado da safra vigente (realizado + projeção) — leve, roda toda vez
+    for praca in PRACAS if dias else []:
+        medido = merge.serie_de(dias, praca["id"])
+        climatologia[praca["id"]] = merge.normal_semanal(medido, SAFRA_MES_INICIO, SAFRA_DIA_INICIO)
         try:
-            safra["pracas"][praca["id"]] = _com_retry(
-                lambda p=praca: fetch_safra_semanal(p["lat"], p["lon"], inicio_safra), tentativas=4, espera_base=10
-            )
+            previsto = _com_retry(lambda p=praca: fetch_previsao(p["lat"], p["lon"]), tentativas=4, espera_base=10)
+            diario[praca["id"]] = serie_diaria(medido, previsto)
+            safra["pracas"][praca["id"]] = safra_semanal(medido, previsto, inicio_safra)
         except Exception as e:
-            print(f"[{praca['nome']}] acumulado da safra FALHOU (mantém o anterior): {e}")
+            print(f"[{praca['nome']}] previsão FALHOU (mantém os gráficos anteriores): {e}")
 
-    if _deve_rodar_hoje():
-        out_dir = os.path.join(os.path.dirname(os.path.abspath(html_path)), MAPS_SUBDIR)
-        try:
-            results = generate_maps(out_dir)
-            for praca_id, stats in results.items():
-                meta["pracas"][praca_id]["min_mm"] = stats["min_mm"]
-                meta["pracas"][praca_id]["max_mm"] = stats["max_mm"]
-            meta["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        except Exception as e:
-            print(f"[mapa_clima] geração dos mapas FALHOU, mantendo os PNGs antigos: {e}")
-    else:
-        print("[mapa_clima] cadência semanal do mapa (só segunda-feira UTC) — hoje não é o dia; mapa mantido, série diária atualizada normalmente.")
+    out_dir = os.path.join(os.path.dirname(os.path.abspath(html_path)), MAPS_SUBDIR)
+    try:
+        results = generate_maps(out_dir)
+        for praca_id, stats in results.items():
+            meta["pracas"][praca_id]["min_mm"] = stats["min_mm"]
+            meta["pracas"][praca_id]["max_mm"] = stats["max_mm"]
+        meta["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except Exception as e:
+        print(f"[mapa_clima] geração dos mapas FALHOU, mantendo as imagens antigas: {e}")
 
     html = replace_const(html, "MAPA_CLIMA_META", meta)
     html = replace_const(html, "MAPA_CLIMA_DIARIO", diario)
     html = replace_const(html, "MAPA_CLIMA_CLIMATOLOGIA", climatologia)
     html = replace_const(html, "MAPA_CLIMA_SAFRA", safra)
+    if dias:
+        html = replace_const(html, "CHUVA_PRACAS", chuva)
     return html
 
 
