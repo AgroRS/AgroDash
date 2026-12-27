@@ -2533,7 +2533,7 @@ renderTable('ninaTable','nina');
         scales: {
           x: { grid:{display:false}, ticks:{color:'#9fb4bf', font:{size:12}} },
           y: { min:0, max:n, title:{display:true, text:`safras, de ${n}`, color:'#9fb4bf', font:{size:11}},
-               grid:{color:'rgba(159,180,191,0.08)'}, ticks:{color:'#9fb4bf', precision:0} },
+               grid:{color:'rgba(159,180,191,0.08)'}, ticks:{color:'#9fb4bf', stepSize:Math.ceil(n/4)} },
         },
         plugins: { legend:{display:false}, tooltip:{ callbacks:{ label:(ctx)=> `${ctx.raw} de ${n} safras` } } },
       },
