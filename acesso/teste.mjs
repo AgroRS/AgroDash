@@ -56,7 +56,7 @@ const assina = (n, dias, extra = {}) => ({
 });
 
 test('aberto: painel e amostra sem login', async () => {
-  for (const c of ['/', '/app/', '/app/mapas_clima/mapa_chuva_rio_verde_go.png']) {
+  for (const c of ['/', '/app/', '/app/mapas_clima/mapa_chuva_rio_verde_go.jpg']) {
     assert.equal((await ver(A + c)).status, 200, c);
   }
   assert.equal((await ver(`${A}/entrar`)).headers.get('location'), '/app/');
@@ -68,7 +68,7 @@ test('bloqueado: só a amostra é pública', async () => {
   assert.match(await r.text(), /Já é assinante\? Entrar/);
   assert.equal((await ver(`${B}/app/manifest.webmanifest`)).status, 200);
   for (const c of ['/app', '/app/', '/app/index.html', '/app/index', '/app/sw.js', '//app/', '/%61pp/', '/APP/',
-    '/app/mapas_clima/mapa_chuva_rio_verde_go.png', '/members/', '/x/../app/', '/app/manifest.webmanifest/']) {
+    '/app/mapas_clima/mapa_chuva_rio_verde_go.jpg', '/members/', '/x/../app/', '/app/manifest.webmanifest/']) {
     const p = await ver(B + c);
     assert.equal(p.status, 302, c);
     assert.equal(p.headers.get('location'), '/entrar', c);

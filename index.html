@@ -1052,11 +1052,14 @@
   footer .prox:hover{text-decoration:underline;}
 
   /* chuva: mapa à esquerda, gráficos à direita */
-  .chuva-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:36px;}
+  .chuva-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-bottom:36px;}
   .chuva-grid .chart-panel{margin-bottom:0;}
-  .chuva-grid > div:last-child{display:flex;flex-direction:column;gap:16px;}
-  .chuva-grid > div:last-child .chart-panel{flex:1;}
+  .chuva-grid > div:last-child{display:flex;flex-direction:column;gap:16px;min-height:0;}
   .chuva-graf{height:290px;position:relative;}
+  @media (min-width:981px){
+    .chuva-grid > div:last-child .chart-panel{flex:1 1 0;min-height:0;display:flex;flex-direction:column;}
+    .chuva-grid .chuva-graf{flex:1 1 0;height:auto;min-height:170px;}
+  }
   @media (max-width:980px){.chuva-grid{grid-template-columns:minmax(0,1fr);}}
 
   @media (max-width:720px){
@@ -1226,20 +1229,29 @@
   <p class="section-sub">O que costuma acontecer em anos de El Niño. Não é uma previsão desta safra: compare com a previsão da sua região.</p>
   <div class="impact-grid">
     <div class="impact-card">
-      <div class="flag">Brasil</div>
-      <h3>Sul chuvoso, Norte/Nordeste mais seco</h3>
+      <div class="flag">Matopiba e Mato Grosso</div>
+      <h3>Novembro mais seco</h3>
       <ul>
-        <li><b>RS, SC e PR</b> costumam ter mais chuva. Em geral é bom para a soja, mas há risco de chuva demais na colheita.</li>
-        <li><b>MA, PI, TO, BA (Matopiba)</b> costumam ter chuva atrasada ou irregular no início, com mais risco de veranico no plantio.</li>
-        <li><b>MT e GO</b>: o efeito é menos claro. Atenção à chuva no milho 2ª safra.</li>
+        <li>Choveu menos que o usual em novembro em <b>6 das 7 safras</b> de El Niño forte desde 1981.</li>
+        <li>Em média, <b>32% menos</b> chuva no Matopiba e <b>18% menos</b> em Mato Grosso.</li>
+        <li>Pesa no plantio e no começo da lavoura.</li>
       </ul>
     </div>
     <div class="impact-card">
-      <div class="flag">EUA</div>
-      <h3>Pouco efeito no cinturão do milho</h3>
+      <div class="flag">Paraná (Guarapuava)</div>
+      <h3>Primavera mais chuvosa</h3>
       <ul>
-        <li>No verão do meio-oeste americano, o efeito costuma ser mais fraco que na América do Sul.</li>
-        <li>El Niño forte costuma trazer inverno mais úmido no sul dos EUA (Texas e Sudeste), o que importa para o algodão.</li>
+        <li>Novembro e dezembro tiveram mais chuva que o usual em <b>6 das 7 safras</b>.</li>
+        <li>Em média, <b>55% mais</b> chuva em novembro.</li>
+        <li>Ajuda a lavoura, mas pode atrapalhar o trabalho no campo.</li>
+      </ul>
+    </div>
+    <div class="impact-card">
+      <div class="flag">GO, DF, MG, MS e SP</div>
+      <h3>Sem padrão firme</h3>
+      <ul>
+        <li>Em algumas safras choveu mais, em outras menos.</li>
+        <li><b>Janeiro e fevereiro:</b> em nenhuma região o El Niño forte mudou a chuva de forma consistente.</li>
       </ul>
     </div>
   </div>

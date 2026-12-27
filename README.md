@@ -9,6 +9,8 @@ e publica o resultado como um link público fixo via GitHub Pages.
 | Bloco | Fonte | Status |
 |---|---|---|
 | 1 · Clima | NOAA CPC (ONI) | ✅ Pronto e validado com chamada real — sem chave necessária |
+| 1 · Clima (chuva que já caiu, veranico) | INPE/CPTEC, produto MERGE, diário desde 1998 | ✅ Sem chave. Histórico guardado em `dados/chuva_merge/{ano}.csv`; cada rodada só baixa os dias que faltam (`scripts/fetch_chuva_merge.py`) |
+| 1 · Clima (previsão de 7 dias e mapas) | Open-Meteo | ✅ Sem chave, uso não comercial |
 | 4 · Hedge Funds | CFTC (Legacy COT) | ✅ Pronto e validado com chamada real — sem chave necessária |
 | 3 · Oferta & Demanda | USDA/FAS PSD | ✅ Pronto e validado com chamada real — precisa da chave `USDA_PSD_API_KEY` (ver passo 4 do Setup) |
 | 5 · Contratos & Câmbio | Yahoo Finance (CBOT soja/milho, ICE algodão) + Banco Central do Brasil (USD/BRL) | ✅ Pronto e validado com chamada real — sem chave necessária |

@@ -45,7 +45,7 @@ def main():
         path,
     )
     results["mapa_clima"] = run_step(
-        "mapa_clima (Open-Meteo · mapas regionais de chuva)",
+        "mapa_clima (INPE e Open-Meteo · chuva por praça)",
         lambda p: fetch_clima_mapa.save_html(p, fetch_clima_mapa.update_html(p)),
         path,
     )
