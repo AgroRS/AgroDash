@@ -23,17 +23,9 @@ coluna TOTAL que o oni.ascii.txt tem):
     JFM  1950 -1.08
     ...
 
-IMPORTANTE PARA QUEM FOR VALIDAR (Claude Code): este script substitui só
-as temporadas com dado REAL publicado (forecast=false). As temporadas
-futuras/projetadas (forecast=true) que já existem no HTML são preservadas
-como estavam, porque a NOAA não publica previsão em formato de arquivo
-baixável — isso normalmente exige atualização manual periódica olhando
-https://origin.cpc.ncep.noaa.gov/products/analysis_monitoring/ensostuff/ONI_v5.php
-(os valores de projeção foram calibrados em escala ONI antes da troca pra
-RONI — como RONI tende a rodar mais "contido" que ONI em eventos fortes,
-o ponto onde a curva real vira tracejado pode parecer um salto menor do
-que antes; vale revisar esses valores de projeção manualmente depois de
-confirmar o teste).
+As temporadas futuras (forecast=true, linha tracejada) são um cálculo nosso:
+o valor esperado de cada trimestre segundo as chances por força que a NOAA
+publica todo mês (NOAA_PROB_URL). Se essa página falhar, ficam as anteriores.
 
 RONI_EPISODES é recalculado deste mesmo arquivo aplicando a mesma regra
 que a NOAA usa pra classificar um episódio: 5 ou mais temporadas móveis
@@ -43,13 +35,18 @@ ONI clássico — os picos (e em alguns casos até o início/fim de episódios
 fracos) mudam de valor ao trocar pra RONI, então a tabela "Maiores
 El Niño/La Niña" precisa ser recomputada, não só os valores do gráfico.
 """
+import re
 import sys
+
 import requests
+from bs4 import BeautifulSoup
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from inject_utils import load_html, save_html, replace_const, extract_const
 
 NOAA_URL = "https://www.cpc.ncep.noaa.gov/data/indices/RONI.ascii.txt"
+# chance oficial de cada força nos próximos 9 trimestres; sai na 2ª quinta-feira do mês
+NOAA_PROB_URL = "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/roni/strengths/"
 
 SEASON_TO_MONTH = {
     "DJF": 1, "JFM": 2, "FMA": 3, "MAM": 4, "AMJ": 5, "MJJ": 6,
@@ -122,32 +119,95 @@ def compute_episodes(series, min_run=5, threshold=0.5):
     return episodes
 
 
+def parse_probabilidades(pagina: str) -> dict:
+    """
+    Tabela "ENSO Strength Probabilities" da NOAA. Cada linha é um trimestre
+    com 9 chances (%), da La Niña muito forte à El Niño muito forte, com a
+    neutralidade no meio. Levanta erro se o formato mudar.
+    """
+    tabela = BeautifulSoup(pagina, "html.parser").find("table", id="probabilities-table")
+    legenda = tabela.caption.get_text() if tabela and tabela.caption else ""
+    m = re.search(r"for ([A-Z][a-z]+) (\d{4})", legenda)
+    if not m:
+        raise ValueError(f"tabela de probabilidades não reconhecida: {legenda!r}")
+    mes = ["January", "February", "March", "April", "May", "June", "July", "August",
+           "September", "October", "November", "December"].index(m.group(1)) + 1
+    ano = int(m.group(2))
+
+    limites = [re.sub(r"[^\d.]+", " ", th.get_text()).split() for th in tabela.find_all("th", scope="col")[1:]]
+    esperado = [["2.0"], ["1.5", "2.0"], ["1.0", "1.5"], ["0.5", "1.0"], ["0.5", "0.5"],
+                ["0.5", "1.0"], ["1.0", "1.5"], ["1.5", "2.0"], ["2.0"]]
+    if limites != esperado:
+        raise ValueError(f"faixas de força mudaram: {limites}")
+
+    linhas = []
+    for tr in tabela.find_all("tr")[1:]:
+        sigla = tr.th.get_text(" ").split()[0]
+        chances = [int(td.get_text()) for td in tr.find_all("td")]
+        if len(chances) != 9 or not 97 <= sum(chances) <= 103:
+            raise ValueError(f"linha {sigla} inválida: {chances}")
+        # o ano do trimestre é o do mês central, que fica perto do mês do boletim
+        central = SEASON_TO_MONTH[sigla]
+        if not linhas:
+            ano += (central - mes < -6) - (central - mes > 6)
+        elif central == 1:
+            ano += 1
+        linhas.append({"season": sigla, "year": ano, "p": chances})
+    if len(linhas) < 6:
+        raise ValueError(f"só {len(linhas)} trimestres na tabela")
+    return {"boletim": f"{m.group(2)}-{mes:02d}", "linhas": linhas}
+
+
+# valor que representa cada uma das 9 faixas: o meio dela (nas pontas, 0,25 além do limite)
+MEIO_DA_FAIXA = [-2.25, -1.75, -1.25, -0.75, 0, 0.75, 1.25, 1.75, 2.25]
+
+
+def projecao(prob: dict, real: list) -> list:
+    """
+    Trimestres depois do último medido, com a média das faixas ponderada pelas
+    chances. Trimestre entre o medido e a tabela é ligado em linha reta.
+    """
+    pos = lambda r: r["year"] * 12 + SEASON_TO_MONTH[r["season"]] - 1
+    siglas = {m: s for s, m in SEASON_TO_MONTH.items()}
+    ultimo = max(real, key=pos)
+    p0, v0 = pos(ultimo), ultimo["roni"]
+    pontos = {}
+    for linha in prob["linhas"]:
+        p1 = pos(linha)
+        if p1 <= p0:
+            continue
+        v1 = sum(c * m for c, m in zip(linha["p"], MEIO_DA_FAIXA)) / sum(linha["p"])
+        for p in range(p0 + 1, p1 + 1):
+            pontos[p] = v0 + (v1 - v0) * (p - p0) / (p1 - p0)
+        p0, v0 = p1, v1
+    return [{"year": p // 12, "month": p % 12 + 1, "season": siglas[p % 12 + 1],
+             "roni": round(v, 2), "forecast": True} for p, v in sorted(pontos.items())]
+
+
+def fetch_probabilidades() -> dict:
+    resp = requests.get(NOAA_PROB_URL, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
+    resp.raise_for_status()
+    resp.encoding = "utf-8"
+    return parse_probabilidades(resp.text)
+
+
 def update_html(html_path: str) -> str:
     html = load_html(html_path)
 
     real_data = fetch_roni_real_data()
     real_keys = {(r["year"], r["season"]) for r in real_data}
 
-    # mantém as entradas futuras/projetadas (forecast=true) que já existiam
-    # e que a NOAA ainda não "confirmou" com dado real — tenta ler do novo
-    # const RONI_SERIES; se ainda não existir (1ª migração), cai pro antigo
-    # ONI_SERIES só pra aproveitar os forecasts hand-authored já existentes
     try:
-        current = extract_const(html, "RONI_SERIES")
-        forecast_key = "roni"
-    except Exception:
-        current = extract_const(html, "ONI_SERIES")
-        forecast_key = "oni"
+        prob = fetch_probabilidades()
+        futuros = projecao(prob, real_data)
+        html = replace_const(html, "ENSO_PROB", prob)
+        print(f"[clima] chances por força: boletim {prob['boletim']}")
+    except Exception as e:
+        print(f"[clima] chances por força FALHOU (mantém as anteriores): {e}")
+        futuros = [r for r in extract_const(html, "RONI_SERIES")
+                   if r.get("forecast") and (r["year"], r["season"]) not in real_keys]
 
-    kept_forecasts = []
-    for r in current:
-        if r.get("forecast") and (r["year"], r["season"]) not in real_keys:
-            kept_forecasts.append({
-                "year": r["year"], "month": r["month"], "season": r["season"],
-                "roni": r[forecast_key], "forecast": True,
-            })
-
-    merged = real_data + kept_forecasts
+    merged = real_data + futuros
     merged.sort(key=lambda r: (r["year"], r["month"]))
 
     episodes = compute_episodes(merged)
