@@ -313,8 +313,8 @@ def _pearson(xs, ys):
 
 def correlacao_estoque_preco(name, crop):
     """(país, r) — mesma regra do gráfico do Bloco 3: soja fixa nos EUA, as
-    demais no país com maior |r|."""
-    cols = [c for c in [*crop["years"], crop["cur"], crop["cur2"]] if c and crop["price"].get(c) is not None]
+    demais no país com maior |r|. Só safras fechadas: a corrente é projeção."""
+    cols = [c for c in crop["years"] if crop["price"].get(c) is not None]
     paises = ["EUA"] if name == "soja" else [p for p in crop["rowLabels"] if p != "Outros"]
     preco = [crop["price"][c] for c in cols]
     rs = {p: _pearson([crop["endCountry"][c][p] for c in cols], preco) for p in paises}
