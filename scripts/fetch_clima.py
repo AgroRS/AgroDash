@@ -43,13 +43,18 @@ ONI clássico — os picos (e em alguns casos até o início/fim de episódios
 fracos) mudam de valor ao trocar pra RONI, então a tabela "Maiores
 El Niño/La Niña" precisa ser recomputada, não só os valores do gráfico.
 """
+import re
 import sys
+
 import requests
+from bs4 import BeautifulSoup
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from inject_utils import load_html, save_html, replace_const, extract_const
 
 NOAA_URL = "https://www.cpc.ncep.noaa.gov/data/indices/RONI.ascii.txt"
+# chance oficial de cada força nos próximos 9 trimestres; sai na 2ª quinta-feira do mês
+NOAA_PROB_URL = "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso/roni/strengths/"
 
 SEASON_TO_MONTH = {
     "DJF": 1, "JFM": 2, "FMA": 3, "MAM": 4, "AMJ": 5, "MJJ": 6,
@@ -122,6 +127,52 @@ def compute_episodes(series, min_run=5, threshold=0.5):
     return episodes
 
 
+def parse_probabilidades(pagina: str) -> dict:
+    """
+    Tabela "ENSO Strength Probabilities" da NOAA. Cada linha é um trimestre
+    com 9 chances (%), da La Niña muito forte à El Niño muito forte, com a
+    neutralidade no meio. Levanta erro se o formato mudar.
+    """
+    tabela = BeautifulSoup(pagina, "html.parser").find("table", id="probabilities-table")
+    legenda = tabela.caption.get_text() if tabela and tabela.caption else ""
+    m = re.search(r"for ([A-Z][a-z]+) (\d{4})", legenda)
+    if not m:
+        raise ValueError(f"tabela de probabilidades não reconhecida: {legenda!r}")
+    mes = ["January", "February", "March", "April", "May", "June", "July", "August",
+           "September", "October", "November", "December"].index(m.group(1)) + 1
+    ano = int(m.group(2))
+
+    limites = [re.sub(r"[^\d.]+", " ", th.get_text()).split() for th in tabela.find_all("th", scope="col")[1:]]
+    esperado = [["2.0"], ["1.5", "2.0"], ["1.0", "1.5"], ["0.5", "1.0"], ["0.5", "0.5"],
+                ["0.5", "1.0"], ["1.0", "1.5"], ["1.5", "2.0"], ["2.0"]]
+    if limites != esperado:
+        raise ValueError(f"faixas de força mudaram: {limites}")
+
+    linhas = []
+    for tr in tabela.find_all("tr")[1:]:
+        sigla = tr.th.get_text(" ").split()[0]
+        chances = [int(td.get_text()) for td in tr.find_all("td")]
+        if len(chances) != 9 or not 97 <= sum(chances) <= 103:
+            raise ValueError(f"linha {sigla} inválida: {chances}")
+        # o ano do trimestre é o do mês central, que fica perto do mês do boletim
+        central = SEASON_TO_MONTH[sigla]
+        if not linhas:
+            ano += (central - mes < -6) - (central - mes > 6)
+        elif central == 1:
+            ano += 1
+        linhas.append({"season": sigla, "year": ano, "p": chances})
+    if len(linhas) < 6:
+        raise ValueError(f"só {len(linhas)} trimestres na tabela")
+    return {"boletim": f"{m.group(2)}-{mes:02d}", "linhas": linhas}
+
+
+def fetch_probabilidades() -> dict:
+    resp = requests.get(NOAA_PROB_URL, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
+    resp.raise_for_status()
+    resp.encoding = "utf-8"
+    return parse_probabilidades(resp.text)
+
+
 def update_html(html_path: str) -> str:
     html = load_html(html_path)
 
@@ -154,6 +205,12 @@ def update_html(html_path: str) -> str:
 
     html = replace_const(html, "RONI_SERIES", merged)
     html = replace_const(html, "RONI_EPISODES", episodes)
+    try:
+        prob = fetch_probabilidades()
+        html = replace_const(html, "ENSO_PROB", prob)
+        print(f"[clima] chances por força: boletim {prob['boletim']}")
+    except Exception as e:
+        print(f"[clima] chances por força FALHOU (mantém as anteriores): {e}")
     return html
 
 
