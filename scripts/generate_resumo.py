@@ -18,10 +18,8 @@ Além dos 3 parágrafos e do selo, este script também regenera os cards de
 prévia de cada bloco (Blocos 1-5) que aparecem nesta mesma página — eles
 ficavam como HTML estático, escrito uma vez e nunca mais tocado, enquanto
 os blocos completos (páginas b1-b5) seguiam sendo atualizados normalmente
-— ver `apply_block_previews`. Exceção: as duas chances percentuais da
-NOAA CPC no card de Clima (persistência/recorde do El Niño) não têm fonte
-baixável — mesmo problema já identificado e descartado pra Argentina/BCR
-— então esse card específico continua sendo revisado manualmente.
+— ver `apply_block_previews`. O card de
+Clima e o painel de El Niño da página Clima vêm de enso_textos.py.
 """
 import re
 import sys
@@ -30,6 +28,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from inject_utils import load_html, save_html, extract_const
+import enso_textos
 
 MESES_ABREV_MIN = {
     1: "jan", 2: "fev", 3: "mar", 4: "abr", 5: "mai", 6: "jun",
@@ -578,6 +577,10 @@ def cambio_preview(html):
 
 
 def apply_block_previews(html):
+    enso = enso_textos.situacao(html)
+    html = enso_textos.aplicar_na_pagina(html, enso)
+    html = _update_preview_block(html, "<h3>Clima — El Niño / La Niña</h3>", *enso_textos.preview(enso))
+
     lavoura_strip, lavoura_note = lavoura_preview(html)
     html = _update_preview_block(
         html,
