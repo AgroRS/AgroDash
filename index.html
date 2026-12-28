@@ -1061,6 +1061,13 @@
     .chuva-grid .chuva-graf{flex:1 1 0;height:auto;min-height:170px;}
   }
   @media (max-width:980px){.chuva-grid{grid-template-columns:minmax(0,1fr);}}
+  /* legenda do gráfico de chances: no celular, uma linha por fase, com as forças alinhadas */
+  @media (max-width:600px){
+    .enso-leg{display:grid;grid-template-columns:42fr 47fr 73fr 46fr 78fr;gap:6px 4px;font-size:clamp(10px,3.05vw,12px);}
+    .enso-leg span{gap:4px;white-space:nowrap;}
+    .enso-leg i{flex:none;}
+    .enso-leg span:nth-child(6){grid-column:1 / -1;}
+  }
 
   @media (max-width:720px){
     .wrap{padding:18px 14px 44px;}
@@ -1164,7 +1171,7 @@
       <div style="height:210px;margin-top:12px;">
         <canvas id="roniIntensityChart"></canvas>
       </div>
-      <div class="chart-legend" style="margin-top:10px;">
+      <div class="chart-legend enso-leg" style="margin-top:10px;">
         <span style="color:var(--coral);">El Niño</span>
         <span><i style="background:#f0a98a"></i>Fraco</span>
         <span><i style="background:#e8734a"></i>Moderado</span>
@@ -1172,7 +1179,7 @@
         <span><i style="background:#a83a1d"></i>Muito forte</span>
         <span><i style="background:#5c7488"></i>Neutro</span>
       </div>
-      <div class="chart-legend" id="ensoProbNina" style="margin-top:6px;">
+      <div class="chart-legend enso-leg" id="ensoProbNina" style="margin-top:6px;">
         <span style="color:var(--teal);">La Niña</span>
         <span><i style="background:#8fcac4"></i>Fraca</span>
         <span><i style="background:#3fa7a0"></i>Moderada</span>
