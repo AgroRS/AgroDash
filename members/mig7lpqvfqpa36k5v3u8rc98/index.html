@@ -2831,7 +2831,7 @@ renderConditionChart('chartEuaMilho', EUA_CONDITION.Milho);
     type:'line',
     data:{ labels, datasets },
     options:{
-      responsive:true,
+      responsive:true, aspectRatio: innerWidth <= 720 ? 1.35 : 2.5,
       interaction:{mode:'index', intersect:false},
       plugins:{
         legend:{ position:'bottom', labels:{ color:'#9fb4bf', font:{size:11}, boxWidth:24, boxHeight:2, usePointStyle:true, pointStyle:'line', padding:8 } },
