@@ -1,10 +1,16 @@
 """
 Bloco 5 · Contratos & Câmbio — atualiza DATA (cbot_soja/cbot_milho/cotton/
-usdbrl/ratio) a partir de duas fontes públicas e gratuitas:
+brent/usdbrl/ratio) a partir de duas fontes públicas e gratuitas:
 
-  - CBOT (soja, milho) e ICE (algodão): Yahoo Finance, via a biblioteca
-    `yfinance` (não-oficial, mas amplamente usada e estável; não exige
-    chave de API). Tickers: ZS=F (soja), ZC=F (milho), CT=F (algodão).
+  - CBOT (soja, milho), ICE (algodão) e petróleo Brent: Yahoo Finance, via
+    a biblioteca `yfinance` (não-oficial, mas amplamente usada e estável;
+    não exige chave de API). Tickers: ZS=F (soja), ZC=F (milho), CT=F
+    (algodão), BZ=F (Brent — ICE Brent Crude Futures).
+    Brent foi adicionado por ter alta correlação histórica com o preço do
+    algodão (fibra sintética/petroquímica compete com o algodão, e custo
+    de frete/insumo agrícola também segue o petróleo). Preferido a
+    scraping de site (ex.: Investing.com) por ser a mesma fonte já
+    validada e estável usada pelos outros 3 contratos deste script.
   - USD/BRL: API oficial do Banco Central do Brasil (SGS — Sistema
     Gerenciador de Séries Temporais), série 1 (dólar de venda, diário).
     https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados/ultimos/N?formato=json
@@ -38,6 +44,7 @@ TICKERS = {
     "cbot_soja": ("ZS=F", 100.0),   # (ticker, divisor de unidade)
     "cbot_milho": ("ZC=F", 100.0),
     "cotton": ("CT=F", 1.0),
+    "brent": ("BZ=F", 1.0),         # US$/barril, já na unidade certa
 }
 
 BCB_USDBRL_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados/ultimos/10?formato=json"
@@ -51,8 +58,11 @@ def fetch_weekly_prices(ticker: str, divisor: float):
     hist = yf.Ticker(ticker).history(period=f"{WEEKS_BACK * 7}d", interval="1wk")
     out = {}
     for date, row in hist.iterrows():
+        close = row["Close"]
+        if close != close:  # NaN — semana corrente ainda incompleta no yfinance
+            continue
         d = date.strftime("%Y-%m-%d")
-        out[d] = round(float(row["Close"]) / divisor, 4)
+        out[d] = round(float(close) / divisor, 4)
     return out
 
 
@@ -93,6 +103,14 @@ def update_html(html_path: str) -> str:
     # combinado; o Bloco 4 (posições) é o primeiro. Ver README.
     data = extract_const(html, "DATA", occurrence=2)
 
+    # sanitiza NaN que possam ter ficado de alguma rodada anterior com falha
+    # (ex.: semana corrente incompleta no yfinance) — sem isso, qualquer NaN
+    # já salvo se propaga pra sempre pelas stats/ratio abaixo.
+    for s in data["series"]:
+        for k in list(s.keys()):
+            if k != "date" and s[k] != s[k]:
+                del s[k]
+
     existing_dates = [s["date"] for s in data["series"]]
     # gera candidatos de terça-feira para as últimas WEEKS_BACK semanas
     # a partir da última data já presente na série
@@ -118,7 +136,7 @@ def update_html(html_path: str) -> str:
     by_date = {s["date"]: s for s in data["series"]}
     for td in candidate_dates:
         row = by_date.get(td, {"date": td})
-        for field in ["cbot_soja", "cbot_milho", "cotton", "usdbrl"]:
+        for field in ["cbot_soja", "cbot_milho", "cotton", "brent", "usdbrl"]:
             if td in fetched.get(field, {}):
                 row[field] = fetched[field][td]
         by_date[td] = row
@@ -142,6 +160,7 @@ def update_html(html_path: str) -> str:
     data["cbot_soja"] = stats("cbot_soja")
     data["cbot_milho"] = stats("cbot_milho")
     data["cotton"] = stats("cotton")
+    data["brent"] = stats("brent")
     data["usdbrl"] = stats("usdbrl")
 
     ratios = [round(s["cbot_soja"] / s["cbot_milho"], 3) for s in data["series"] if "cbot_soja" in s and "cbot_milho" in s]
@@ -156,7 +175,7 @@ def update_html(html_path: str) -> str:
 
 
 if __name__ == "__main__":
-    path = sys.argv[1] if len(sys.argv) > 1 else "dashagro_completo.html"
+    path = sys.argv[1] if len(sys.argv) > 1 else "../members/mig7lpqvfqpa36k5v3u8rc98/index.html"
     new_html = update_html(path)
     save_html(path, new_html)
     print(f"[precos] DATA (CBOT/ICE/USD-BRL) atualizado em {path}")

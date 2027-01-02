@@ -1,0 +1,17 @@
+{
+  "name": "dashagro",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [
+    // troque pelo id que "npx wrangler d1 create dashagro" mostrar
+    { "binding": "DB", "database_name": "dashagro", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  "vars": {
+    // A CHAVE DO BLOQUEIO: "false" = tudo aberto; "true" = só assinante entra.
+    "ACESSO_BLOQUEADO": "false",
+    // id do produto no Kiwify; vazio = aceita qualquer produto da conta
+    "KIWIFY_PRODUTO_ID": ""
+  },
+  "observability": { "enabled": true }
+}
