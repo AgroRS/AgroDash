@@ -1547,8 +1547,13 @@
     <div class="updated">Fonte: Conab e USDA<br>Brasil <b id="b2_dataBra">—</b> · EUA <b id="b2_dataEua">—</b></div>
   </div>
 
+  <div class="crop-tabs" id="b2_paisTabs">
+    <span class="crop-tab active" data-pais="brasil" onclick="switchPais_b2('brasil')">🇧🇷 Brasil</span>
+    <span class="crop-tab" data-pais="eua" onclick="switchPais_b2('eua')">🇺🇸 EUA</span>
+  </div>
+
   <!-- ===================== BRASIL ===================== -->
-  <div class="divider-label"><span class="country-flag">🇧🇷 Brasil · Conab</span></div>
+  <div data-pais-bloco="brasil">
 
   <p class="section-sub">Evolução semanal do plantio/colheita, comparando safras. Linha em <b style="color:var(--safra-green)">verde</b> = safra mais recente disponível para cada estágio. Dados atualizados automaticamente a cada boletim semanal da Conab.</p>
 
@@ -1640,8 +1645,10 @@
     <b>Leitura:</b> nos gráficos de linha, curvas mais à esquerda (ou acima) das demais indicam ritmo mais adiantado que o das outras safras na mesma época do ano; mais à direita (ou abaixo), atraso. Compare a safra mais recente (em verde) com as safras anteriores para avaliar atraso ou adiantamento.
   </div>
 
+  </div>
+
   <!-- ===================== EUA ===================== -->
-  <div class="divider-label" style="margin-top:52px;"><span class="country-flag">🇺🇸 EUA · USDA</span></div>
+  <div data-pais-bloco="eua" style="display:none;">
 
   <p class="section-sub">Quanto da lavoura está em condição <b style="color:var(--foam)">boa ou ótima</b>, semana a semana. Fonte: USDA. Linha cheia = safra mais recente. O levantamento semanal acompanha o ciclo da lavoura; na entressafra fica a última leitura da safra.</p>
 
@@ -1666,6 +1673,7 @@
       <div class="mini-cap">Semanal, por safra · USDA NASS</div>
       <canvas id="chartEuaSubsolo" height="120"></canvas>
     </div>
+  </div>
   </div>
 
   <div class="source-links" style="margin-top:24px;">
@@ -3462,6 +3470,13 @@ makeCorrChart('b5_chartCottonBrent', 'b5_corrBadge_cottonBrent',
 // em tela estreita a tabela abre na safra atual (à direita), não na mais antiga
 function mostraSafraAtual(){
   document.querySelectorAll('#page-b3 .table-panel').forEach(function(tp){ tp.scrollLeft = tp.scrollWidth; });
+}
+
+// Lavouras: um país por vez, como os botões de cultura das outras abas
+function switchPais_b2(pais){
+  document.querySelectorAll('#b2_paisTabs .crop-tab').forEach(t=> t.classList.toggle('active', t.dataset.pais===pais));
+  document.querySelectorAll('#page-b2 [data-pais-bloco]').forEach(b=> b.style.display = b.dataset.paisBloco===pais ? '' : 'none');
+  window.dispatchEvent(new Event('resize'));  // gráficos ocultos só ganham tamanho ao aparecer
 }
 
 function showPage(tag){
