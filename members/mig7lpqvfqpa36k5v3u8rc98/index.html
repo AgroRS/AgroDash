@@ -1557,7 +1557,14 @@
 
   <p class="section-sub">Evolução semanal do plantio/colheita, comparando safras. Linha em <b style="color:var(--safra-green)">verde</b> = safra mais recente disponível para cada estágio. Dados atualizados automaticamente a cada boletim semanal da Conab.</p>
 
-  <h2 class="section-title" style="margin-top:26px;"><b>Soja</b> · plantio &amp; colheita</h2>
+  <div class="crop-tabs" id="b2_culturaTabs">
+    <span class="crop-tab active" data-cultura="soja" onclick="switchCultura_b2('soja')">Soja</span>
+    <span class="crop-tab" data-cultura="milho" onclick="switchCultura_b2('milho')">Milho 2ª safra</span>
+    <span class="crop-tab" data-cultura="algodao" onclick="switchCultura_b2('algodao')">Algodão</span>
+  </div>
+
+  <div class="crop-section" data-cultura="soja">
+  <h2 class="section-title" style="margin-top:0;"><b>Soja</b> · plantio &amp; colheita</h2>
   <div class="mini-grid" style="grid-template-columns:1fr 1fr;">
     <div class="mini-col">
       <div class="mini-chart-panel mini-chart-panel--lg">
@@ -1584,8 +1591,40 @@
       </div>
     </div>
   </div>
+  </div>
 
-  <h2 class="section-title" style="margin-top:34px;"><b>Algodão</b> · plantio &amp; colheita</h2>
+  <div class="crop-section" data-cultura="milho" style="display:none;">
+  <h2 class="section-title" style="margin-top:0;"><b>Milho 2ª safra</b> · plantio &amp; colheita</h2>
+  <div class="mini-grid" style="grid-template-columns:1fr 1fr;">
+    <div class="mini-col">
+      <div class="mini-chart-panel mini-chart-panel--lg">
+        <h4>Milho 2ª safra · Plantio</h4>
+        <div class="mini-cap">% da área total plantada</div>
+        <canvas id="chartMilho2Plantio" height="230"></canvas>
+      </div>
+      <div class="mini-chart-panel">
+        <h4>Avanço por estado — Plantio</h4>
+        <div class="mini-cap">Safra {{MILHO2_PLANTIO_YEAR}} · Conab</div>
+        <div class="state-bars" id="stateBarsMilho2Plantio"></div>
+      </div>
+    </div>
+    <div class="mini-col">
+      <div class="mini-chart-panel mini-chart-panel--lg">
+        <h4>Milho 2ª safra · Colheita</h4>
+        <div class="mini-cap">% da área total colhida</div>
+        <canvas id="chartMilho2Colheita" height="230"></canvas>
+      </div>
+      <div class="mini-chart-panel">
+        <h4>Avanço por estado — Colheita</h4>
+        <div class="mini-cap">Safra {{MILHO2_COLHEITA_YEAR}} · Conab</div>
+        <div class="state-bars" id="stateBarsMilho2Colheita"></div>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <div class="crop-section" data-cultura="algodao" style="display:none;">
+  <h2 class="section-title" style="margin-top:0;"><b>Algodão</b> · plantio &amp; colheita</h2>
   <div class="mini-grid" style="grid-template-columns:1fr 1fr;">
     <div class="mini-col">
       <div class="mini-chart-panel mini-chart-panel--lg">
@@ -1612,33 +1651,6 @@
       </div>
     </div>
   </div>
-
-  <h2 class="section-title" style="margin-top:34px;"><b>Milho 2ª safra</b> · plantio &amp; colheita</h2>
-  <div class="mini-grid" style="grid-template-columns:1fr 1fr;">
-    <div class="mini-col">
-      <div class="mini-chart-panel mini-chart-panel--lg">
-        <h4>Milho 2ª safra · Plantio</h4>
-        <div class="mini-cap">% da área total plantada</div>
-        <canvas id="chartMilho2Plantio" height="230"></canvas>
-      </div>
-      <div class="mini-chart-panel">
-        <h4>Avanço por estado — Plantio</h4>
-        <div class="mini-cap">Safra {{MILHO2_PLANTIO_YEAR}} · Conab</div>
-        <div class="state-bars" id="stateBarsMilho2Plantio"></div>
-      </div>
-    </div>
-    <div class="mini-col">
-      <div class="mini-chart-panel mini-chart-panel--lg">
-        <h4>Milho 2ª safra · Colheita</h4>
-        <div class="mini-cap">% da área total colhida</div>
-        <canvas id="chartMilho2Colheita" height="230"></canvas>
-      </div>
-      <div class="mini-chart-panel">
-        <h4>Avanço por estado — Colheita</h4>
-        <div class="mini-cap">Safra {{MILHO2_COLHEITA_YEAR}} · Conab</div>
-        <div class="state-bars" id="stateBarsMilho2Colheita"></div>
-      </div>
-    </div>
   </div>
 
   <div class="note-box">
@@ -3477,6 +3489,12 @@ function switchPais_b2(pais){
   document.querySelectorAll('#b2_paisTabs .crop-tab').forEach(t=> t.classList.toggle('active', t.dataset.pais===pais));
   document.querySelectorAll('#page-b2 [data-pais-bloco]').forEach(b=> b.style.display = b.dataset.paisBloco===pais ? '' : 'none');
   window.dispatchEvent(new Event('resize'));  // gráficos ocultos só ganham tamanho ao aparecer
+}
+
+function switchCultura_b2(cultura){
+  document.querySelectorAll('#b2_culturaTabs .crop-tab').forEach(t=> t.classList.toggle('active', t.dataset.cultura===cultura));
+  document.querySelectorAll('#page-b2 .crop-section').forEach(b=> b.style.display = b.dataset.cultura===cultura ? '' : 'none');
+  window.dispatchEvent(new Event('resize'));
 }
 
 function showPage(tag){
