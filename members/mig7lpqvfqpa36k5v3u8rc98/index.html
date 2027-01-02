@@ -2287,7 +2287,9 @@ renderTable('ninaTable','nina');
   }
 
   async function geoComputeClimatologiaSemanal(lat, lon){
-    const ultimoAno = new Date().getFullYear() - 1;
+    // última safra já encerrada: a que começou um ano antes da atual. Usar o ano
+    // do calendário pediria datas futuras entre 1º de janeiro e 14 de setembro.
+    const ultimoAno = geoSafraInicio().getFullYear() - 1;
     const primeiroAno = ultimoAno - GEO_HISTORICO_ANOS + 1;
     const inicioFetch = new Date(primeiroAno, GEO_SAFRA_MES_INICIO - 1, GEO_SAFRA_DIA_INICIO);
     const fimFetch = new Date(ultimoAno + 1, GEO_SAFRA_MES_INICIO - 1, GEO_SAFRA_DIA_INICIO);
@@ -2365,13 +2367,15 @@ renderTable('ninaTable','nina');
       const [diaria, safra, climatologia] = await Promise.all([
         geoFetchDailySeries(geoCoords.lat, geoCoords.lon),
         geoFetchSafraSemanal(geoCoords.lat, geoCoords.lon, inicio),
-        geoComputeClimatologiaSemanal(geoCoords.lat, geoCoords.lon),
+        // a média de 30 anos é o pedido mais pesado: se falhar, os gráficos saem sem ela
+        geoComputeClimatologiaSemanal(geoCoords.lat, geoCoords.lon).catch(()=> null),
       ]);
       MAPA_CLIMA_DIARIO[GEO_PRACA_ID] = diaria;
       MAPA_CLIMA_SAFRA.pracas[GEO_PRACA_ID] = safra;
       MAPA_CLIMA_CLIMATOLOGIA[GEO_PRACA_ID] = climatologia;
-      geoDataLoaded = true;
-      geoStatusEl.textContent = `📍 Sua localização (lat ${geoCoords.lat.toFixed(2)}, lon ${geoCoords.lon.toFixed(2)}) — sem mapa de satélite fora das praças de referência.`;
+      geoDataLoaded = climatologia !== null;  // sem a média, tenta de novo na próxima seleção
+      geoStatusEl.textContent = `📍 Sua localização (lat ${geoCoords.lat.toFixed(2)}, lon ${geoCoords.lon.toFixed(2)}) — sem mapa de satélite fora das praças de referência.`
+        + (climatologia ? '' : ' A média histórica não está disponível agora.');
       renderSafraChart(GEO_PRACA_ID);
       renderBarChart(GEO_PRACA_ID);
     } catch(err){
@@ -2449,9 +2453,8 @@ renderTable('ninaTable','nina');
     const chaves = Object.keys(semanasSafra).sort((a,b)=> (+a)-(+b));
     if(chaves.length === 0) return;
 
-    if(climatologia && climatologia.rotulo){
-      document.getElementById('mapaClimaAnosHistorico').textContent = `Média histórica (${climatologia.rotulo})`;
-    }
+    document.getElementById('mapaClimaAnosHistorico').textContent =
+      climatologia && climatologia.rotulo ? `Média histórica (${climatologia.rotulo})` : 'Média histórica';
 
     const inicioSafra = MAPA_CLIMA_SAFRA.inicio ? new Date(MAPA_CLIMA_SAFRA.inicio+'T00:00:00') : null;
     const labels = chaves.map(k=>{
